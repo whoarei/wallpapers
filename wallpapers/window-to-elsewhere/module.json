@@ -5,7 +5,7 @@
   "name": "通往别处的窗户",
   "subtitle": "A WINDOW TO ELSEWHERE",
   "description": "无框落地窗外是远山和湖泊，窗前的地板上放着盆栽，矮桌上有杯热咖啡。擦窗机缓缓爬过玻璃，雨天留下渐渐淡去的擦痕。",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "minAppVersion": "0.2.0",
   "entry": "index.html",
   "cover": "cover.jpg",

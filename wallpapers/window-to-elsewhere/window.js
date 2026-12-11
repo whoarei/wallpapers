@@ -11,6 +11,10 @@
     const lc = land.getContext('2d');
     const floor = document.createElement('canvas');
     const fc = floor.getContext('2d', { alpha: false });
+    const cleanerLight = document.createElement('canvas').getContext('2d', { alpha: false, willReadFrequently: true });
+    cleanerLight.canvas.width = 16;
+    cleanerLight.canvas.height = 48;
+    const cleanerTints = [];
     const weatherButton = document.getElementById('weather');
     const pauseButton = document.getElementById('pause');
     const TAU = Math.PI * 2;
@@ -97,25 +101,62 @@
       };
     }
 
-    function paintCleanerPad(y) {
-      roundedRect(-.41, y - .27, .82, .61, .20, '#30303038');
+    function sampleCleanerLight() {
+      const { x, size } = cleanerPose(0);
+      const { width, height } = cleanerLight.canvas;
+      const scaleX = width / (size * 3.6);
+      cleanerLight.setTransform(scaleX, 0, 0, height / H, width / 2 - x * scaleX, 0);
+      cleanerLight.imageSmoothingQuality = 'high';
+      paintSky(cleanerLight);
+      cleanerLight.drawImage(land, 0, 0);
+      if (rain) {
+        cleanerLight.fillStyle = '#60777326';
+        cleanerLight.fillRect(0, 0, W, H);
+      }
+
+      // Derive a broad ambient tint once per resize or weather change, without copying scene detail.
+      const pixels = cleanerLight.getImageData(0, 0, width, height).data;
+      for (let y = 0; y < height; y++) {
+        const rgb = [0, 0, 0];
+        for (let x = 0; x < width; x++) {
+          const index = (y * width + x) * 4;
+          rgb[0] += pixels[index];
+          rgb[1] += pixels[index + 1];
+          rgb[2] += pixels[index + 2];
+        }
+        cleanerTints[y] = rgb.map(channel => channel / width);
+      }
+    }
+
+    function paintCleanerPad(y, shade) {
+      roundedRect(-.41, y - .27, .82, .61, .20, shade(-15));
       const surface = ctx.createLinearGradient(0, y - .32, 0, y + .28);
-      surface.addColorStop(0, '#d5d5d580');
-      surface.addColorStop(.38, '#a3a3a36e');
-      surface.addColorStop(1, '#56565670');
+      surface.addColorStop(0, shade(12));
+      surface.addColorStop(.38, shade(3));
+      surface.addColorStop(1, shade(-10));
       roundedRect(-.39, y - .32, .78, .60, .19, surface);
     }
 
     function paintCleaner({ x, size, top, bottom }) {
+      const lastTint = cleanerTints.length - 1;
+      const row = (top + bottom) / 2 / H * lastTint;
+      const i = Math.floor(row);
+      const next = cleanerTints[Math.min(i + 1, lastTint)];
+      const shell = [184, 194, 181];
+      const rgb = cleanerTints[i].map((channel, c) => {
+        const ambient = channel + (next[c] - channel) * (row - i);
+        return ambient * .84 + shell[c] * .16;
+      });
+      const shade = offset => `rgb(${rgb.map(channel => Math.round(channel + offset)).join(',')})`;
+
       ctx.save();
       ctx.translate(x, top);
       ctx.scale(size, size);
-      // Soft light keeps the glass detail close to the color behind it.
-      ctx.globalCompositeOperation = 'soft-light';
+      // The tint follows the light on the glass, but the machine itself is opaque.
       const length = (bottom - top) / size;
-      roundedRect(-.07, .25, .14, length - .53, .07, '#45454564');
-      paintCleanerPad(0);
-      paintCleanerPad(length);
+      roundedRect(-.07, .25, .14, length - .53, .07, shade(-12));
+      paintCleanerPad(0, shade);
+      paintCleanerPad(length, shade);
       ctx.restore();
     }
 
@@ -449,6 +490,7 @@
       lc.scale(1, -1);
       lc.drawImage(land, 0, 0);
       lc.restore();
+      sampleCleanerLight();
     }
 
     function resize() {
@@ -486,27 +528,30 @@
       }
     }
 
-    function render() {
-      frames++;
-      const sky = ctx.createLinearGradient(0, 0, 0, H * .63);
+    function paintSky(g) {
+      const sky = g.createLinearGradient(0, 0, 0, H * .63);
       sky.addColorStop(0, rain ? '#758d91' : '#84bada');
       if (!rain) sky.addColorStop(.53, '#bce0e9');
       sky.addColorStop(1, rain ? '#b5c0b2' : '#f6ebcf');
-      ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, W, H);
+      g.fillStyle = sky;
+      g.fillRect(0, 0, W, H);
 
       if (!rain) {
         const sunX = W * .73, sunY = H * .19, radius = detail * .032;
-        const sun = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, detail * .27);
+        const sun = g.createRadialGradient(sunX, sunY, 0, sunX, sunY, detail * .27);
         sun.addColorStop(0, '#fff0b8ec');
         sun.addColorStop(.25, '#fff2c495');
         sun.addColorStop(.63, '#fff0c32e');
         sun.addColorStop(1, '#fff0c300');
-        ctx.fillStyle = sun;
-        ctx.fillRect(0, 0, W, H * .55);
-        ellipse(ctx, sunX, sunY, radius, radius, '#fff8d3');
+        g.fillStyle = sun;
+        g.fillRect(0, 0, W, H * .55);
+        ellipse(g, sunX, sunY, radius, radius, '#fff8d3');
       }
+    }
 
+    function render() {
+      frames++;
+      paintSky(ctx);
       for (const cloud of clouds) {
         const x = ((cloud.x + clock * cloud.speed) % 1.5 - .2) * W;
         const y = cloud.y * H;
