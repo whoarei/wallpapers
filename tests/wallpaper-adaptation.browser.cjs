@@ -12,7 +12,14 @@ const scenes = {
   aquarium: 'aquarium', 'pinewind-town': 'pinewind', 'window-to-elsewhere': 'windowElsewhere',
   'pixel-camp': 'pixelCamp', 'sky-islands': 'skyIslands', 'night-train': 'nightTrain',
   'orbital-observatory': 'observatory', 'ocean-drift': 'oceanDrift',
-  'blue-weightless': 'blueWeightless', 'zenith-sky': 'zenithSky', 'matrix-echo': 'matrixEcho'
+  'blue-weightless': 'blueWeightless', 'zenith-sky': 'zenithSky', 'matrix-echo': 'matrixEcho',
+  'across-the-stars': 'acrossTheStars'
+};
+const actionSets = {
+  aquarium: ['feed', 'light', 'flow'],
+  'pinewind-town': ['phase', 'weather', 'train'],
+  'matrix-echo': ['speed', 'light'],
+  'across-the-stars': ['next', 'scan', 'speed', 'lamps']
 };
 const failures = [], reports = [];
 const advance = (page, ms) => page.evaluate(ms => __advance(ms), ms);
@@ -60,8 +67,8 @@ async function checkButtons(page) {
 }
 async function checkActions(page, slug, name) {
   const currentInstance = await page.evaluate(() => wallpaperHost.instanceId);
-  const expectedActions = slug === 'aquarium' ? ['feed', 'light', 'flow'] : slug === 'matrix-echo' ? ['speed', 'light'] : ['phase', 'weather', 'train'];
-  const actionId = slug === 'aquarium' ? 'feed' : slug === 'matrix-echo' ? 'speed' : 'train';
+  const expectedActions = actionSets[slug];
+  const actionId = slug === 'pinewind-town' ? 'train' : expectedActions[0];
   const invoke = (requestId, action = actionId, instanceId = currentInstance) => page.evaluate(
     request => typeof window.__SCREEN_GARDEN_INVOKE_ACTION === 'function' ? __SCREEN_GARDEN_INVOKE_ACTION(request).result : wallpaperApp.invoke(request), { protocolVersion: 1, requestId, instanceId, actionId: action });
   assert.deepEqual(await page.evaluate(() => wallpaperApp.getActions().map(a => a.id)), expectedActions);
@@ -73,6 +80,10 @@ async function checkActions(page, slug, name) {
   assert.deepEqual(await invoke('first'), first, 'duplicate requests return the cached result');
   if (slug === 'aquarium') assert.equal((await state(page, name)).totalFed, after.totalFed);
   if (slug === 'matrix-echo') assert.equal((await state(page, name)).speedIndex, after.speedIndex);
+  if (slug === 'across-the-stars') {
+    assert.equal(after.transition, 2);
+    assert.equal((await state(page, name)).transition, after.transition, 'a repeated jump must only advance once');
+  }
   assert.equal((await invoke('first', 'other-action')).code, 'INVALID_REQUEST');
   assert.equal((await invoke('stale', actionId, 'old-instance')).code, 'STALE_INSTANCE');
   assert.equal((await invoke('unknown', 'unknown-action')).code, 'UNKNOWN_ACTION');
@@ -167,10 +178,10 @@ async function checkActions(page, slug, name) {
             const initial = await state(page, name);
             await advance(page, 250);
             assert.equal((await state(page, name)).frames, initial.frames, 'initial system pause stops painting');
-            if (['aquarium', 'pinewind-town', 'matrix-echo'].includes(slug)) await checkActions(page, slug, name);
+            if (actionSets[slug]) await checkActions(page, slug, name);
             await setHostPause(page, false);
           }
-          if (!desktop && ['aquarium', 'pinewind-town', 'matrix-echo'].includes(slug)) assert.deepEqual(await page.evaluate(() => wallpaperApp.getActions()), []);
+          if (!desktop && actionSets[slug]) assert.deepEqual(await page.evaluate(() => wallpaperApp.getActions()), []);
           const start = await state(page, name);
           await advance(page, slug === 'zenith-sky' ? 1100 : 250);
           assert.ok((await state(page, name)).frames > start.frames, 'scene runs');
@@ -183,6 +194,10 @@ async function checkActions(page, slug, name) {
             await advance(page, 100);
             const resumed = await state(page, name);
             if (slug !== 'zenith-sky') assert.ok(resumed.time - stopped.time < .2, 'resume does not fast-forward');
+            if (slug === 'across-the-stars') {
+              // Auto-hiding controls are woken by a relayed movement.
+              await page.mouse.move(10, 10);
+            }
             const beforeControl = await state(page, name);
             await relay(page, '#pause');
             const afterControl = await state(page, name);
@@ -220,7 +235,16 @@ async function checkActions(page, slug, name) {
             await page.evaluate(() => document.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 10, clientY: 10 })));
             assert.equal(await page.evaluate(() => document.body.classList.contains('idle')), false);
             for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 480 }, { width: 800, height: 450 }]) {
-              await page.setViewportSize(viewport); await checkButtons(page);
+              await page.setViewportSize(viewport);
+              if (slug === 'across-the-stars') {
+                // The projected cockpit's hotspots update on the canvas resize event.
+                // Our simulated animation clock does not drive native resize events.
+                await page.waitForFunction(() => {
+                  const view = document.querySelector('#world');
+                  return view.width === innerWidth && view.height === innerHeight;
+                }, null, { polling: 25, timeout: 5000 });
+              }
+              await checkButtons(page);
               if (await page.locator('#help').count()) {
                 await relay(page, '#help');
                 const close = (await page.locator('#close-help').count()) ? '#close-help' : '#closeHelp';

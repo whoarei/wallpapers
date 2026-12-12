@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "across-the-stars",
+  "type": "web",
+  "name": "星海远航",
+  "subtitle": "ACROSS THE STARS",
+  "description": "从飞船驾驶舱望向深空，沿七段航线穿过星环、星云与小行星带，抵达寂静的双星系统。可以调节航速、熄灭仪表，或关闭自动巡航，在喜欢的星域停留。",
+  "version": "0.1.0",
+  "minAppVersion": "0.2.0",
+  "entry": "index.html",
+  "cover": "cover.jpg",
+  "tags": [
+    "深空",
+    "驾驶舱",
+    "星际旅行",
+    "交互巡航",
+    "本地时钟"
+  ],
+  "order": 120,
+  "enabled": true
+}

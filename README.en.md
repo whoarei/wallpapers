@@ -21,6 +21,7 @@ You can also download wallpaper packages from [GitHub Releases](https://github.c
 | The Sky Above You | A night sky based on your chosen location and the current time, featuring 5,044 stars, constellations, and the direction of the Milky Way, with city selection. |
 | Weightless in Blue | A swimming journey through a twilight pool, from diving through different swimming strokes to returning to the poolside, accompanied by fish and swaying aquatic plants. |
 | Matrix Echo | Chinese verses scroll line by line in the lower-right corner. Floating Seal, Kai, Yi and Tibetan characters reveal notes when clicked. Both libraries support editing, JSON extensions and offline export. |
+| Across the Stars | Watch distant planets, nebulae and a black hole drift past from a spacecraft cockpit. Follow seven flight segments, dim the instruments, adjust your speed or linger in a favorite region. |
 
 ## Developer documentation
 
