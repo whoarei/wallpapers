@@ -481,19 +481,19 @@ function tick(now){
  requestAnimationFrame(tick);
 }
 function wake(){wakeAt=performance.now();document.body.classList.remove('idle');}
-function toast(message){const node=document.getElementById('toast');node.textContent=message;node.classList.add('show');toastAt=performance.now();}
+function toast(message){const node=document.getElementById('toast');WallpaperI18n.set(node, message);node.classList.add('show');toastAt=performance.now();}
 function feed(x=800,y=210,options={}){
  if(!runtime.canAct(options)){toast('先让时间继续流动吧。');return false;}
  if(foods.length>42){toast('先让鱼儿慢慢吃完这一餐。');return false;}
  for(let i=0;i<7;i++)foods.push({x:clamp(x+rnd(-18,18),90,1510),y:clamp(y+rnd(-9,9),115,760),speed:rnd(8,13),phase:rnd(0,TAU),age:0});
  ripples.push({x,y,age:0});totalFed+=7;toast('一点小小的好心情，鱼儿收到了。');return true;
 }
-function switchLight(){lighting=(lighting+1)%3;document.getElementById('light-label').textContent=['晨光','暮色','月光'][lighting];toast(['把清晨的光，留在水里。','水草也有自己的黄昏。','今夜，和鱼儿一起看月光。'][lighting]);}
-function switchFlow(){flow=(flow+1)%3;document.getElementById('flow-label').textContent=['缓流','轻涌','静水'][flow];toast(['水草在缓缓呼吸。','一阵小小的水流经过。','安静一点，再安静一点。'][flow]);}
-function pause(){paused=!paused;runtime.setUserPaused(paused);document.getElementById('pause').setAttribute('aria-pressed',String(paused));document.getElementById('pause-icon').textContent=paused?'▷':'Ⅱ';document.getElementById('pause-label').textContent=paused?'继续':'暂停';document.getElementById('pause-badge').hidden=!paused;}
+function switchLight(){lighting=(lighting+1)%3;WallpaperI18n.set(document.getElementById('light-label'), ['晨光','暮色','月光'][lighting]);toast(['把清晨的光，留在水里。','水草也有自己的黄昏。','今夜，和鱼儿一起看月光。'][lighting]);}
+function switchFlow(){flow=(flow+1)%3;WallpaperI18n.set(document.getElementById('flow-label'), ['缓流','轻涌','静水'][flow]);toast(['水草在缓缓呼吸。','一阵小小的水流经过。','安静一点，再安静一点。'][flow]);}
+function pause(){paused=!paused;runtime.setUserPaused(paused);document.getElementById('pause').setAttribute('aria-pressed',String(paused));document.getElementById('pause-icon').textContent=paused?'▷':'Ⅱ';WallpaperI18n.set(document.getElementById('pause-label'), paused?'继续':'暂停');document.getElementById('pause-badge').hidden=!paused;}
 async function fullscreen(){if(!runtime.capabilities.fullscreen)return;try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{toast('按 F11，也能进入或退出全屏。');}}
 function help(){const panel=document.getElementById('help-panel');panel.hidden=!panel.hidden;document.getElementById('help').setAttribute('aria-expanded',String(!panel.hidden));wake();}
-function clock(){const now=new Date();document.getElementById('time').textContent=now.toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit',hour12:false});document.getElementById('date').textContent=now.toLocaleDateString('zh-CN',{timeZone:'Asia/Shanghai',month:'long',day:'numeric',weekday:'short'});}
+function clock(){const now=new Date();document.getElementById('time').textContent=now.toLocaleTimeString(WallpaperI18n.locale,{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit',hour12:false});document.getElementById('date').textContent=now.toLocaleDateString(WallpaperI18n.locale,{timeZone:'Asia/Shanghai',month:'long',day:'numeric',weekday:'short'});}
 document.getElementById('feed').onclick=()=>feed();document.getElementById('light').onclick=switchLight;document.getElementById('flow').onclick=switchFlow;document.getElementById('pause').onclick=pause;document.getElementById('fullscreen').onclick=fullscreen;document.getElementById('help').onclick=help;document.getElementById('close-help').onclick=help;
 document.getElementById('shark-slower').onclick=()=>changeSharkSpeed(-.25);document.getElementById('shark-faster').onclick=()=>changeSharkSpeed(.25);showSharkSpeed();
 canvas.addEventListener('click',event=>{const scale=Math.max(innerWidth/W,innerHeight/H),x=(event.clientX-(innerWidth-W*scale)/2)/scale,y=(event.clientY-(innerHeight-H*scale)/2)/scale;feed(x,y);});
@@ -502,10 +502,11 @@ document.addEventListener('keydown',event=>{if(event.ctrlKey||event.altKey||even
 document.addEventListener('visibilitychange',()=>{last=0;});
 runtime.onStateChange(()=>{last=0;wake();});
 runtime.everySecond(clock);
+WallpaperI18n.onChange(clock);
 runtime.registerActions([
- {id:'feed',label:'投喂鱼儿',allowWhenOccluded:true,disabledReason:()=>foods.length>42?'先让鱼儿慢慢吃完这一餐。':null,run:()=>{feed(undefined,undefined,{allowWhenOccluded:true});return {totalFed,foods:foods.length};}},
- {id:'light',label:'切换光照',run:()=>{switchLight();return {lighting};}},
- {id:'flow',label:'切换水流',run:()=>{switchFlow();return {flow};}}
+ {id:'feed',get label() { return runtime.text('投喂鱼儿', 'Feed fish'); },allowWhenOccluded:true,disabledReason:()=>foods.length>42?runtime.text('先让鱼儿慢慢吃完这一餐。', 'Wait for the fish to finish eating.'):null,run:()=>{feed(undefined,undefined,{allowWhenOccluded:true});return {totalFed,foods:foods.length};}},
+ {id:'light',get label() { return runtime.text('切换光照', 'Change lighting'); },run:()=>{switchLight();return {lighting};}},
+ {id:'flow',get label() { return runtime.text('切换水流', 'Change current'); },run:()=>{switchFlow();return {flow};}}
 ]);render();requestAnimationFrame(tick);
 // Read-only diagnostics for local browser verification, independent of gallery discovery.
 window.aquarium={sampleWater:waterAt,getState:()=>({time:t,paused,lighting,flow,fish:fish.length,crabs:crabs.length,crabStates:crabs.map(c=>({x:c.x,y:c.y,activity:c.activity,gait:c.gait,gesture:c.gesture})),shark:shark?{x:shark.x,y:shark.y,angle:shark.angle,phase:shark.phase,age:shark.age,caught:shark.caught,goal:shark.goal,bite:shark.bite,speed:shark.speed}:null,nextSharkIn:nextShark,sharkSpeedScale,visits,totalCaught,totalReturned,returning:returningFish.length,tension,water:{active:waterActive,peak:waterPeak,velocityPeak:waterSpeedPeak,fishDrift:Math.max(...fish.map(f=>Math.hypot(f.driftX,f.driftY))),plantBend:Math.max(...plants.map(p=>Math.abs(p.sway||0)))},plantStates:plants.map(p=>({x:p.x,y:p.y,bend:p.sway||0,velocity:p.swayVelocity||0})),frightened:fish.filter(f=>f.alarm>.18).length,foods:foods.length,eaten,totalFed,frames,positions:fish.map(f=>({x:f.x,y:f.y,vx:f.vx,vy:f.vy,type:f.type,alarm:f.alarm,entering:f.entering,driftX:f.driftX,driftY:f.driftY,waterRoll:f.waterRoll}))})};

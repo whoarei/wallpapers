@@ -7,7 +7,7 @@
 - 面向 **网页壁纸开发者**
 - 基础运行时协议 **v1 · v0.10.0 起支持**
 - 基础支持宿主 **v0.10.0+**
-- 更新 **2026.11.13**
+- 更新 **2026.12.14**
 
 面向使用 HTML、CSS、JavaScript 开发网页壁纸的作者。只做基本播放与点击，可先看第 02—06 节；要在主程序中增加操作或设置页，再看第 07 节。示例与文档均可离线使用。
 
@@ -25,6 +25,8 @@
 - [10 交付前，按这张清单检查](#10-交付前按这张清单检查)
 - [11 常见问题，先从这里查](#11-常见问题先从这里查)
 - [12 版本状态与参考来源](#12-版本状态与参考来源)
+- [中英文名称与简介](#中英文名称与简介)
+- [壁纸页面的语言同步](#语言同步v1-的可选扩展)
 - [壁纸设置接口](#可选壁纸设置通信)
 - [设置页尺寸与风格](#5-设置页尺寸风格与滚动)
 
@@ -85,7 +87,14 @@ meadow/
   "id": "meadow",
   "type": "web",
   "name": "林间微光",
+  "subtitle": "FOREST LIGHTS",
   "description": "点击空白处，点亮一束星光。",
+  "locales": {
+    "en": {
+      "name": "Forest Lights",
+      "description": "Click an empty spot to light up a star."
+    }
+  },
   "entry": "index.html",
   "cover": "cover.jpg",
   "version": "1.0.0",
@@ -97,15 +106,34 @@ meadow/
 | 字段 / 项目 | 怎么填写 |
 | --- | --- |
 | id | 使用小写字母、数字、连字符，长度不超过 64，首字符为字母或数字；避开 Windows 保留名。此处示例为 `meadow`。本地导入后的运行 ID 可能带 `local:` 前缀，不要在网页内按运行 ID 分支。 |
+| locales | 可选。按主程序的语言代码提供名称、副标题和简介，详见[中英文名称与简介](#中英文名称与简介)。 |
 | entry / cover | 相对于壁纸目录的文件路径，例如 `index.html`、`assets/cover.jpg`。不使用绝对路径、反斜杠或 `../`。 |
 | settings.entry | 设置扩展的可选字段，指向包内独立 HTML 页面，例如 `settings.html`；格式与资源路径规则见[设置通信约定](#可选壁纸设置通信)。普通壁纸可以省略，v0.11.0 及更早版本尚不读取此字段。 |
-| version | 这张壁纸的内容版本。改动 HTML、脚本或素材后更新版本，不覆盖已发布的同版本包。 |
+| version | 这张壁纸的内容版本。修改包内文件后更新版本，包括只改 `module.json` 翻译的情况。不要覆盖已发布的同版本包。 |
 | minAppVersion | 能满足该包实际需求的最低主程序版本。上例只表示普通网页，不承诺 v1 接口；强依赖新接口的包必须填写正式提供该接口的主程序版本。 |
 | 依赖与资源 | 核心素材、脚本和字体随包提供，不依赖 CDN 才能显示；不包含机器本地路径、密钥和可执行后端。网络增强功能失败时仍保留基本场景。 |
 
 > **两个版本号不要混淆**
 >
 > `module.json.schemaVersion` 是文件清单格式，`protocolVersion` 是运行时接口格式。本文的 v1 接口不会自动改变清单格式，也不表示某个尚未确定的主程序发行版本已经支持它。
+
+### 中英文名称与简介
+
+主程序按界面语言逐个读取 `locales[locale]` 下的字段。字段缺失或为空字符串时，使用顶层同名字段。上例在中文界面显示「林间微光」，英文界面显示 “Forest Lights”，两个界面共用副标题 “FOREST LIGHTS”。切换语言不改变壁纸 ID、内容版本或已保存的设置。
+
+| 显示位置 | 文案来源 |
+| --- | --- |
+| 「发现」中的在线壁纸 | `catalog.json` 对应条目的 `locales` |
+| 已安装列表、当前壁纸和托盘菜单 | 当前使用的壁纸包或内置目录中的 `module.json` |
+| 互动操作、画面内的控件与帮助 | 壁纸脚本根据 [`wallpaperHost.getState().locale`](#语言同步v1-的可选扩展) 生成文案 |
+| 自定义设置页 | 设置页读取 [`wallpaperSettings.locale`](#可选壁纸设置通信)，监听 `wallpapersettings:localechange` |
+
+主程序当前使用 `zh-CN` 和 `en`，按完整键名匹配。英文翻译请写在 `en` 下，单写 `en-US` 不会命中。官方库以顶层中文为默认值，在 `locales.en` 提供英文名称和简介。通用协议允许省略 `locales`。
+
+本库的 `scripts/build.py` 会把 `module.json` 打进 ZIP，并将其中的 `locales` 写入 `catalog.json`。添加翻译无需升级 `schemaVersion` 或 `protocolVersion`，两者均为 1。
+
+- `locales` 最多含 16 个语言键。每个键长 1–64 个字符，只能使用英文字母、数字和连字符。
+- 每个语言对象只接受字符串字段 `name`、`subtitle`、`description`，长度上限依次为 80、80、300 个字符。`tags` 仍放在顶层。
 
 ## 03 识别自己运行在哪里
 
@@ -219,7 +247,32 @@ window.addEventListener("wallpaperhost:statechange", syncLanguage);
 
 主程序会重新读取操作描述，使管理窗口和托盘使用当前 `label` / `disabledReason`。壁纸只需监听公开事件，不调用或覆盖宿主的内部语言设置入口。仅适配语言不要求提供互动操作接口，`capabilities.actions === false` 的预览同样可以接收语言。
 
-名称与说明可在 `module.json` 或在线清单的壁纸条目中增加可选 `locales`，例如 `"locales": { "en": { "name": "Meadow", "description": "A quiet meadow." } }`。支持 `name`、`subtitle`、`description`；未提供的字段回退到原值，ID 和包版本不随语言变化，清单 `schemaVersion` 仍为 1。该元数据只用于管理界面与托盘展示，壁纸内部文案仍由自己的脚本翻译。
+管理界面与托盘可在壁纸页面尚未运行时显示[清单中的翻译](#中英文名称与简介)。在网页里修改 `document.title` 不会更新托盘名称，填写清单也不会自动翻译网页控件。
+
+### 官方库如何维护双语页面
+
+以下工具由本仓库随壁纸离线分发。第三方壁纸可以自行实现上面的语言同步约定。
+
+1. 在 `index.html` 中依次用 `defer` 加载 `wallpaper-i18n.js`、本张壁纸的 `en.js`、`wallpaper-runtime.js` 和场景脚本。独立设置页先加载主程序设置 SDK，再加载前两个语言脚本和编辑器脚本。
+2. 在 `en.js` 调用一次 `WallpaperI18n.install({ "暂停": "Pause", "继续": "Resume" })`。静态文本以去除首尾空白的中文原文为键。加载页面时会记录译文对应的文本节点和 `title`、`aria-label`、`aria-valuetext`、`placeholder`、`alt`、`content` 属性。保留按钮内图标和子元素时，请把动态文字放在独立的元素内。
+3. 动态文案使用下面的写法。语言变化时只更新显示内容。不要在翻译回调里启动动画、保存设置、覆盖表单输入或触发操作。
+
+```javascript
+const { set, t, text, onChange } = WallpaperI18n;
+function updatePauseButton(paused) {
+  set(document.querySelector("#pause-label"), paused ? "继续" : "暂停");
+  set(document.querySelector("#pause"), paused ? "继续" : "暂停", "aria-label");
+}
+function showCount(count) {
+  set(document.querySelector("#count"), () => text(`共 ${count} 条`, `Total: ${count}`));
+}
+// Canvas 绘制时用 t("北") 等取出当前译文，在切换语言后重画同一时刻。
+onChange(drawCurrentFrame);
+```
+
+设置页收到 `wallpapersettings:localechange` 时保留未保存的输入和当前选择。选择框的值、存储键和导出数据使用稳定的原值。诗词、字形、注释和用户输入直接显示，避免把内容误当成界面文案。
+
+修改共享脚本时编辑 `scripts/` 下的源文件，执行 `python scripts/sync_runtime.py` 同步到各张壁纸。修改「矩阵回声」编辑器模板后还需运行 `python scripts/sync_matrix_settings.py`。有自行导出 ZIP 功能的壁纸要把两个语言脚本也装入 ZIP。运行 `node tests/wallpaper-adaptation.browser.cjs` 可检查暂停时的中英文切换，设置页的草稿保留检查见 `tests/matrix-settings.browser.cjs`。
 
 ## 04 让控制栏在桌面上也好用
 
@@ -869,6 +922,7 @@ button[hidden]{display:none}
 - [ ] 点击控制栏只执行对应操作，不同时种花、投喂或触发其他背景效果。
 - [ ] 暂停后画面停止推进；定时器、视频、音频、Worker 等持续工作得到合理处理，恢复不快进。
 - [ ] 主程序恢复不会擅自取消用户在页面内设置的暂停。
+- [ ] 提供双语内容时，对照在线清单和 ZIP 内的翻译。中英文来回切换，检查「发现」、当前壁纸、托盘列表和互动操作，确认暂停状态不变。
 - [ ] 横屏、竖屏、窗口缩小和不同缩放下，控制栏与帮助可见、可点，场景点击位置正确。
 - [ ] 可选操作的禁用、成功、失败、重复请求和切换实例都有正确结果，没有“收到请求就成功”。
 - [ ] 版本与最低主程序版本符合实际；内置快照和下载包都检查过，不能只测其中一个。
@@ -889,6 +943,7 @@ button[hidden]{display:none}
 
 | 现象 | 先检查 | 推荐处理 |
 | --- | --- | --- |
+| 界面是英文，托盘里的壁纸仍显示中文 | 当前使用的包内是否有 `locales.en.name`？「发现」和已安装版本是否一致？ | 下载的壁纸需要更新，刷新在线清单不会改写已安装的包。手动导入 ZIP 会创建本地副本，请切换到新副本。 |
 | 预览有控制栏，桌面没有 | 是否被旧宿主强制 CSS 隐藏？页面是否自行进入 idle 或隐藏界面状态？ | 先区分宿主版本与页面行为；新版由壁纸自行控制显示，不增加主程序专用白名单。 |
 | 移动鼠标没有按钮高亮 | 是否只依赖 :hover、pointerenter 或原生 title？ | 必要标签直接可见；通过标准 pointermove 在壁纸内实现轻量反馈，不能要求宿主模拟完整浏览器悬停。 |
 | 点按钮时背景也响应 | 是否在 document 上无差别处理 click，或同时处理了 down 与 click？ | 场景监听限定在场景区域；控制栏阻止冒泡；同一业务只处理一次。 |
@@ -925,4 +980,4 @@ button[hidden]{display:none}
 | settings.entry、设置页 SDK | 尚不支持 | 已实现，允许配置未运行的已安装壁纸 |
 | capabilities.settings、getSettings、settingschange | 尚不支持；采用默认配置 | 桌面与预览均提供，按壁纸 ID 共享配置 |
 
-基础 v1 支持版本：主程序 v0.10.0 起；设置扩展从 v0.12.0 起支持。文档日期：2026 年 11 月 13 日。浏览器接口检查不代替 Windows Explorer 实机验收，设备检查范围见对应发行说明。
+主程序从 v0.10.0 起支持基础 v1，v0.11.0 起支持语言同步，v0.12.0 起支持设置扩展。浏览器接口检查不代替 Windows Explorer 实机验收，设备检查范围见对应发行说明。

@@ -93,3 +93,7 @@ body.idle .hud,body.idle .identity,body.idle .signature{opacity:0}
 @media(max-width:650px){.culture-panel{top:12px;right:12px;bottom:140px;width:calc(100% - 24px);padding:16px}.poem-fields{grid-template-columns:1fr}.poem-row{align-items:flex-start}.poem-row .row-actions{max-width:125px}}
 
 .library-filters{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:8px 0}.library-filters label{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1 1 110px}.library-filters input,.library-filters select{width:100%;min-width:0;max-width:100%;padding:6px;border:1px solid #3b674a;border-radius:4px;background:#020e07;color:#d4ecdc;font:12px/1.5 sans-serif}.library-pagination{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:8px 0 14px;font-size:11px}.library-pagination button{white-space:nowrap}.library-pagination span{text-align:center;overflow-wrap:anywhere}
+html:lang(en) .identity p { display: none; }
+html:lang(en) .identity h1 { letter-spacing: .12em; margin: 0; }
+html:lang(en) .hint { letter-spacing: .03em; }
+html:lang(en) .library-heading { flex-wrap: wrap; }

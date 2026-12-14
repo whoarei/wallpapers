@@ -39,7 +39,7 @@ function unzip(bytes) {
 (async () => {
   const browser = await chromium.launch({ headless: true, executablePath: option('--browser'), args: ['--no-sandbox'] });
   try {
-    const context = await browser.newContext({ viewport: { width: 1600, height: 1000 }, timezoneId: 'Asia/Shanghai', acceptDownloads: true }); await route(context);
+    const context = await browser.newContext({ locale: 'zh-CN', viewport: { width: 1600, height: 1000 }, timezoneId: 'Asia/Shanghai', acceptDownloads: true }); await route(context);
     const page = await context.newPage(); watch(page); await page.goto(origin);
     assert.match(await page.locator('#site-name').textContent(), /示例位置/);
     const start = await page.evaluate(() => ({ time: getState().observationTime, frames: getState().frames })); await page.waitForTimeout(1300);
@@ -76,7 +76,7 @@ function unzip(bytes) {
     await page.fill('#latitude', '-33.8688');
     const downloadPromise = page.waitForEvent('download'); await page.click('#export'); const download = await downloadPromise;
     const exportedPath = path.join(output, 'configured-zenith-sky.zip'); await download.saveAs(exportedPath);
-    const exported = unzip(fs.readFileSync(exportedPath)); assert.equal(exported.size, 11); assert.ok(exported.has('wallpaper-runtime.js'));
+    const exported = unzip(fs.readFileSync(exportedPath)); for (const file of ['wallpaper-runtime.js', 'wallpaper-i18n.js', 'en.js']) assert.ok(exported.has(file));
     const parsed = { window: {} }; vm.runInNewContext(exported.get('settings.js').toString('utf8'), parsed);
     assert.equal(parsed.window.ZENITH_DEFAULTS.site.latitude, -33.8688); assert.ok(parsed.window.ZENITH_DEFAULTS.profile.startsWith('configured-'));
     const fresh = await browser.newContext(); await route(fresh, exported);

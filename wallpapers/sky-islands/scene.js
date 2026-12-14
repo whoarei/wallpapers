@@ -183,8 +183,8 @@ runtime.refresh();
     const ratio=Math.min(devicePixelRatio||1,1.5,1920/innerWidth);width=Math.max(1,Math.round(innerWidth*ratio));height=Math.max(1,Math.round(innerHeight*ratio));
     canvas.width=width;canvas.height=height;viewWidth=900*width/height;ctx.setTransform(height/900,0,0,height/900,0,0);scene();
   }
-  function setPaused(value){paused=Boolean(value);runtime.setUserPaused(paused);document.querySelector('#pause').textContent=paused?'继续':'暂停';last=0;}
-  function toggleLight(){golden=!golden;document.querySelector('#light').textContent=golden?'清晨光线':'日落光线';scene();}
+  function setPaused(value){paused=Boolean(value);runtime.setUserPaused(paused);WallpaperI18n.set(document.querySelector('#pause'), paused?'继续':'暂停');last=0;}
+  function toggleLight(){golden=!golden;WallpaperI18n.set(document.querySelector('#light'), golden?'清晨光线':'日落光线');scene();}
   document.querySelector('#pause').addEventListener('click',()=>setPaused(!paused));document.querySelector('#light').addEventListener('click',toggleLight);
   addEventListener('keydown',event=>{if(event.repeat)return;if(event.code==='Space'){event.preventDefault();setPaused(!paused);}if(event.code==='KeyL')toggleLight();if(event.code==='KeyF'&&runtime.capabilities.fullscreen){if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});else document.documentElement.requestFullscreen().catch(()=>{});}});
   addEventListener('resize',resize);document.addEventListener('visibilitychange',()=>{last=0;});

@@ -1,8 +1,9 @@
 (() => {
   'use strict';
+  const { t, set, errorText } = WallpaperI18n;
   async function startScene() {
     try { await window.MatrixContent?.ready; }
-    catch (error) { document.getElementById('culture-status').textContent = error.message; document.getElementById('culture-panel').hidden = false; return; }
+    catch (error) { set(document.getElementById('culture-status'), () => errorText(error)); document.getElementById('culture-panel').hidden = false; return; }
     const runtime = window.WallpaperRuntime;
     runtime.refresh();
     const canvas = document.getElementById('matrix');
@@ -23,14 +24,14 @@
     if (settingsHost) try {
       nativeSettings = config.read(settingsHost.getSettings());
       if (nativeSettings) configurationSource = 'host';
-    } catch (error) { document.getElementById('culture-status').textContent = error.message; }
+    } catch (error) { set(document.getElementById('culture-status'), () => errorText(error)); }
     if (nativeSettings) ({ speedIndex, lightIndex } = nativeSettings);
     const culture = window.MatrixCulture.create(runtime, wake, () => { if (width && height) draw(); }, {
       initialSettings: nativeSettings?.culture, storage: !nativeSettings, readOnly: Boolean(settingsHost)
     });
     function renderSceneOptions() {
-      document.getElementById('speed').textContent = '流速 · ' + speedNames[speedIndex];
-      document.getElementById('light').textContent = '辉光 · ' + lightNames[lightIndex];
+      set(document.getElementById('speed'), '流速 · ' + speedNames[speedIndex]);
+      set(document.getElementById('light'), '辉光 · ' + lightNames[lightIndex]);
     }
     renderSceneOptions();
     if (settingsHost) addEventListener('wallpaperhost:settingschange', () => {
@@ -44,7 +45,7 @@
         const cultureChanged = culture.applySettings(next.culture);
         renderSceneOptions();
         if (sceneChanged && !cultureChanged && width && height) draw();
-      } catch (error) { document.getElementById('culture-status').textContent = '主程序配置未应用：' + error.message; }
+      } catch (error) { set(document.getElementById('culture-status'), () => t('主程序配置未应用：') + errorText(error)); }
     });
     function randomGenerator(seed) {
       return () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
@@ -228,18 +229,18 @@
     function togglePause() {
       paused = !paused;
       const button = document.getElementById('pause');
-      button.textContent = paused ? '继续' : '暂停'; button.setAttribute('aria-pressed', String(paused));
+      set(button, paused ? '继续' : '暂停'); button.setAttribute('aria-pressed', String(paused));
       runtime.setUserPaused(paused); wake();
     }
     function changeSpeed() {
       if (!runtime.canAct()) return;
       speedIndex = (speedIndex + 1) % speeds.length;
-      document.getElementById('speed').textContent = '流速 · ' + speedNames[speedIndex]; wake();
+      set(document.getElementById('speed'), '流速 · ' + speedNames[speedIndex]); wake();
     }
     function changeLight() {
       if (!runtime.canAct()) return;
       lightIndex = (lightIndex + 1) % lights.length;
-      document.getElementById('light').textContent = '辉光 · ' + lightNames[lightIndex]; wake();
+      set(document.getElementById('light'), '辉光 · ' + lightNames[lightIndex]); wake();
     }
     document.getElementById('pause').addEventListener('click', togglePause);
     document.getElementById('speed').addEventListener('click', changeSpeed);
@@ -275,8 +276,8 @@
       if (!runtime.paused) raf = requestAnimationFrame(tick);
     });
     runtime.registerActions([
-      { id: 'speed', label: '切换代码雨流速', run: () => { changeSpeed(); return { speed: speedNames[speedIndex] }; } },
-      { id: 'light', label: '切换矩阵辉光', run: () => { changeLight(); return { light: lightNames[lightIndex] }; } }
+      { id: 'speed', get label() { return runtime.text('切换代码雨流速', 'Change rain speed'); }, run: () => { changeSpeed(); return { speed: t(speedNames[speedIndex]) }; } },
+      { id: 'light', get label() { return runtime.text('切换矩阵辉光', 'Change glow'); }, run: () => { changeLight(); return { light: t(lightNames[lightIndex]) }; } }
     ]);
     addEventListener('resize', resize);
     addEventListener('pagehide', () => cancelAnimationFrame(raf), { once: true });

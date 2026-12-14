@@ -67,6 +67,20 @@ const csp = "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' '
     await frame.locator('#add-poem').click();
     await frame.locator('#poem-title').fill(personal.title); await frame.locator('#poem-author').fill(personal.author);
     await frame.locator('#poem-verses').fill(personal.verses[0]);
+    async function changeLanguage(locale, save) {
+      await parent.evaluate(locale => document.querySelector('iframe').contentWindow.postMessage({
+        channel: 'wallpaper-settings-v1', session: 'qa-session', type: 'localechange', locale
+      }, '*'), locale);
+      await frame.locator('#config-save').filter({ hasText: save }).waitFor();
+    }
+    const beforeSwitch = requests.length;
+    for (const [locale, save, done] of [['en', 'Save changes', 'Done'], ['zh-CN', '保存更改', '完成编辑']]) {
+      await changeLanguage(locale, save);
+      assert.equal(await frame.locator('#poem-editor button[type=submit]').textContent(), done);
+      assert.equal(await frame.locator('#poem-title').inputValue(), personal.title);
+      assert.equal(await frame.locator('#poem-verses').inputValue(), personal.verses[0]);
+      assert.equal(requests.length, beforeSwitch, 'a locale event must not load or save settings');
+    }
     assert.equal(await frame.locator('#config-save').isDisabled(), true, 'an unfinished inner form cannot be silently omitted');
     await frame.locator('#poem-editor button[type=submit]').click();
     assert.equal(snapshot.revision, 0, 'edits remain drafts before explicit save');
@@ -129,24 +143,27 @@ const csp = "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' '
     // Resizing must keep the same draft and leave save controls above all content.
     await frame.locator('#config-speed').selectOption('0');
     const saves = requests.filter(request => request.method === 'save').length;
-    for (const [width, height] of [[574, 410], [574, 209], [320, 180]]) {
-      await parent.locator('iframe').evaluate((node, size) => { node.style.width = size.width + 'px'; node.style.height = size.height + 'px'; }, { width, height });
-      await child.waitForFunction(([width, height]) => innerWidth === width && innerHeight === height, [width, height]);
-      await child.evaluate(() => { document.querySelector('#settings-content').scrollTop = 0; });
-      assert.equal(await frame.locator('#config-speed').inputValue(), '0');
-      const geometry = await child.evaluate(() => {
-        const main = document.querySelector('#settings-content').getBoundingClientRect();
-        const footer = document.querySelector('.settings-save').getBoundingClientRect();
-        const save = document.querySelector('#config-save'), button = save.getBoundingClientRect();
-        return { width: innerWidth, height: innerHeight, contentWidth: document.documentElement.scrollWidth,
-          mainBottom: main.bottom, footerTop: footer.top, buttonBottom: button.bottom,
-          background: getComputedStyle(document.documentElement).backgroundColor,
-          hit: document.elementFromPoint(button.x + button.width / 2, button.y + button.height / 2) === save };
-      });
-      assert.equal(geometry.background, 'rgb(255, 255, 255)');
-      assert.ok(geometry.contentWidth <= width && geometry.mainBottom <= geometry.footerTop, JSON.stringify(geometry));
-      assert.ok(geometry.hit && geometry.buttonBottom <= height, JSON.stringify(geometry));
-      await parent.locator('iframe').screenshot({ path: path.join(output, `matrix-settings-${width}x${height}.png`) });
+    for (const locale of ['zh-CN', 'en']) {
+      await changeLanguage(locale, locale === 'en' ? 'Save changes' : '保存更改');
+      for (const [width, height] of [[574, 410], [574, 209], [320, 180]]) {
+        await parent.locator('iframe').evaluate((node, size) => { node.style.width = size.width + 'px'; node.style.height = size.height + 'px'; }, { width, height });
+        await child.waitForFunction(([width, height]) => innerWidth === width && innerHeight === height, [width, height]);
+        await child.evaluate(() => { document.querySelector('#settings-content').scrollTop = 0; });
+        assert.equal(await frame.locator('#config-speed').inputValue(), '0');
+        const geometry = await child.evaluate(() => {
+          const main = document.querySelector('#settings-content').getBoundingClientRect();
+          const footer = document.querySelector('.settings-save').getBoundingClientRect();
+          const save = document.querySelector('#config-save'), button = save.getBoundingClientRect();
+          return { width: innerWidth, height: innerHeight, contentWidth: document.documentElement.scrollWidth,
+            mainBottom: main.bottom, footerTop: footer.top, buttonBottom: button.bottom,
+            background: getComputedStyle(document.documentElement).backgroundColor,
+            hit: document.elementFromPoint(button.x + button.width / 2, button.y + button.height / 2) === save };
+        });
+        assert.equal(geometry.background, 'rgb(255, 255, 255)');
+        assert.ok(geometry.contentWidth <= width && geometry.mainBottom <= geometry.footerTop, JSON.stringify(geometry));
+        assert.ok(geometry.hit && geometry.buttonBottom <= height, JSON.stringify(geometry));
+        await parent.locator('iframe').screenshot({ path: path.join(output, `matrix-settings-${locale}-${width}x${height}.png`) });
+      }
     }
     await child.evaluate(() => {
       const error = document.querySelector('#config-error'); error.hidden = false;

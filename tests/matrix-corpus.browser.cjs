@@ -7,7 +7,7 @@ const root = path.resolve(process.env.WALLPAPER_ROOT || path.join(__dirname, '..
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.BROWSER_PATH || '/usr/bin/chromium', headless: true });
   try {
-    const context = await browser.newContext({ offline: true, viewport: { width: 1000, height: 850 } });
+    const context = await browser.newContext({ locale: 'zh-CN', offline: true, viewport: { width: 1000, height: 850 } });
     const errors = [], external = [];
     let missing = false;
     context.on('page', page => page.on('pageerror', error => errors.push(error.message)));

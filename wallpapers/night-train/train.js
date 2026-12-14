@@ -52,12 +52,13 @@ function draw(){
  const cupX=x+w*(compact?.76:.83),cupY=sill-5,unit=Math.min(width*.065,55);ctx.fillStyle='#c4bea6';ctx.beginPath();ctx.moveTo(cupX-unit*.4,cupY-unit*.57);ctx.lineTo(cupX+unit*.38,cupY-unit*.57);ctx.lineTo(cupX+unit*.3,cupY);ctx.quadraticCurveTo(cupX,cupY+4,cupX-unit*.31,cupY);ctx.closePath();ctx.fill();ctx.strokeStyle='#b0ad97';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(cupX+unit*.4,cupY-unit*.32,unit*.18,unit*.2,0,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#5a5141';ctx.beginPath();ctx.ellipse(cupX,cupY-unit*.57,unit*.38,unit*.07,0,0,Math.PI*2);ctx.fill();
  ctx.strokeStyle='#dfdbca1c';ctx.lineWidth=1;for(let k=0;k<2;k++){ctx.beginPath();for(let i=0;i<15;i++){const py=cupY-unit*.65-i*3,px=cupX+k*7+Math.sin(i*.35-time*.8+k)*4;i?ctx.lineTo(px,py):ctx.moveTo(px,py);}ctx.stroke();}
  if(!compact){ctx.fillStyle='#5b665c';round(ctx,x+40,sill-8,105,9,2);ctx.fill();ctx.fillStyle='#c3b797';ctx.fillRect(x+44,sill-5,97,2);ctx.fillStyle='#a6aa8d33';ctx.fillRect(x+54,sill-8,2,8);}
- ctx.font=`${compact?9:10}px Consolas,monospace`;ctx.textAlign='center';ctx.fillStyle='#afa38a55';ctx.fillText('NIGHT SERVICE  /  NEXT STOP: SOMEWHERE QUIET',width*.5,height*.879);
+ ctx.font=`${compact?9:10}px Consolas,monospace`;ctx.textAlign='center';ctx.fillStyle='#afa38a55';ctx.fillText(runtime.text('夜班列车  /  下一站，静谧之地', 'NIGHT SERVICE  /  NEXT STOP: SOMEWHERE QUIET'),width*.5,height*.879);
  frames++;
 }
 function tick(now){if(runtime.paused){last=lastPaint=0;requestAnimationFrame(tick);return;}if(!last)last=now;if(now-lastPaint>=1000/30-.3){const dt=Math.min((now-last)/1000,.1);last=now;lastPaint=now;if(!paused)time+=dt;draw();}requestAnimationFrame(tick);}
-function toggle(){paused=!paused;runtime.setUserPaused(paused);const b=document.getElementById('pause');b.textContent=paused?'继续':'暂停';b.setAttribute('aria-pressed',String(paused));}
+function toggle(){paused=!paused;runtime.setUserPaused(paused);const b=document.getElementById('pause');WallpaperI18n.set(b, paused?'继续':'暂停');b.setAttribute('aria-pressed',String(paused));}
 document.getElementById('pause').onclick=toggle;document.addEventListener('keydown',event=>{if(event.repeat||event.ctrlKey||event.altKey||event.metaKey)return;if(event.code==='Space'){event.preventDefault();toggle();}if(event.key.toLowerCase()==='f'&&runtime.capabilities.fullscreen){if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});else document.documentElement.requestFullscreen().catch(()=>{});}});
+WallpaperI18n.onChange(draw);
 runtime.onStateChange(()=>{last=lastPaint=0;});
 addEventListener('resize',resize);document.addEventListener('visibilitychange',()=>{last=0;lastPaint=0;});resize();draw();requestAnimationFrame(tick);
 window.nightTrain={getState:()=>({frames,time,paused,width,height,raindrops:drops.length,targetFps:30})};

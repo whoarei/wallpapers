@@ -764,23 +764,24 @@ runtime.refresh();
     if (!force && time - hudTime < .2 && time >= hudTime) return; hudTime = time;
     const zone = zoneAt();
     if (zone !== currentZone) {
-      currentZone = zone; document.querySelector('#location').textContent = ['珊瑚花园', '海藻森林', '幽蓝深海'][zone];
+      currentZone = zone; WallpaperI18n.set(document.querySelector('#location'), ['珊瑚花园', '海藻森林', '幽蓝深海'][zone]);
       document.querySelectorAll('[data-zone]').forEach((b, i) => { if (i === zone) b.setAttribute('aria-current', 'location'); else b.removeAttribute('aria-current'); });
     }
     const marker = document.querySelector('#view-marker'); marker.style.width = `${view / WORLD * 100}%`; marker.style.left = `${camera / WORLD * 100}%`;
-    document.querySelector('#journey').textContent = auto ? transit ? '正沿着洋流，缓缓前行' : '随洋流，慢慢看世界' : '这片海，由你来探索';
+    WallpaperI18n.set(document.querySelector('#journey'), auto ? transit ? '正沿着洋流，缓缓前行' : '随洋流，慢慢看世界' : '这片海，由你来探索');
     const climateStatus = document.querySelector('#climate-status');
     if (climateStatus) {
-      const text = `${atmosphere.label} · ${atmosphere.daylightLabel}${atmosphere.transitioning ? ' · 渐变中' : ''}`;
-      if (climateStatus.textContent !== text) climateStatus.textContent = text;
+      const { t } = WallpaperI18n;
+      WallpaperI18n.set(climateStatus, () => [t(atmosphere.label), t(atmosphere.daylightLabel),
+        atmosphere.transitioning && t('渐变中')].filter(Boolean).join(' · '));
     }
   }
   let toastTimer;
-  function toast(text) { const el = document.querySelector('#toast'); el.textContent = text; el.classList.add('visible'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('visible'), 2600); }
+  function toast(text) { const el = document.querySelector('#toast'); WallpaperI18n.set(el, text); el.classList.add('visible'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('visible'), 2600); }
   function setAuto(value, notify = false, persist = true) {
     auto = Boolean(value); transit = null; dwell = 14;
     const zone = zoneAt(); nextStop = zone === 2 ? 1 : zone + 1; direction = zone === 2 ? -1 : 1;
-    document.querySelector('#tour').setAttribute('aria-pressed', String(auto)); document.querySelector('#tour-label').textContent = auto ? '自动巡游' : '自由漫游';
+    document.querySelector('#tour').setAttribute('aria-pressed', String(auto)); WallpaperI18n.set(document.querySelector('#tour-label'), auto ? '自动巡游' : '自由漫游');
     if (persist) rememberCamera({ tourMode: auto ? 'auto' : 'fixed', fixedZone: zone });
     if (notify) toast(auto ? '已开启自动巡游，先在这里停留片刻' : '自由漫游 · 拖动或按方向键探索'); updateHud(true);
   }
@@ -789,7 +790,7 @@ runtime.refresh();
       if (value) pausedAt = Date.now();
       else { if (pausedAt && Date.now() - pausedAt > 60000) syncLocalDaylight(); pausedAt = 0; lastWallFrame = Date.now(); }
     }
-    const held = Boolean(pointer); cancelPointer(); paused = Boolean(value); runtime.setUserPaused(paused); last = 0; document.querySelector('#pause').setAttribute('aria-pressed', String(paused)); document.querySelector('#pause-label').textContent = paused ? '继续' : '暂停'; document.querySelector('#pause-icon').textContent = paused ? '▷' : 'Ⅱ';
+    const held = Boolean(pointer); cancelPointer(); paused = Boolean(value); runtime.setUserPaused(paused); last = 0; document.querySelector('#pause').setAttribute('aria-pressed', String(paused)); WallpaperI18n.set(document.querySelector('#pause-label'), paused ? '继续' : '暂停'); document.querySelector('#pause-icon').textContent = paused ? '▷' : 'Ⅱ';
     if (held) render();
   }
   function goToZone(zone, immediate = false, persist = true) {

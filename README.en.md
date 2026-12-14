@@ -8,6 +8,8 @@ You can also download wallpaper packages from [GitHub Releases](https://github.c
 
 ## Wallpaper list
 
+All 12 wallpapers support English and Simplified Chinese for names, descriptions, controls and help. The Matrix Echo settings page also follows the app language. Poems, characters, notes and your own text stay in their original language. Standalone pages use the browser language. If the previous interface persists, check for wallpaper updates.
+
 | Wallpaper | Description |
 | --- | --- |
 | Pinewind Town | A pixel-art town nestled in the woods, with a little train passing through and a day and night cycle. Click to plant flowers. |
@@ -26,6 +28,8 @@ You can also download wallpaper packages from [GitHub Releases](https://github.c
 ## Developer documentation
 
 [Wallpaper integration guide (Chinese)](docs/wallpaper-adaptation.md) · [Adaptation audit (Chinese)](docs/wallpaper-adaptation-audit.md)
+
+For new official wallpapers, add the English name and description under `locales.en` in `module.json`. The build copies these translations into the online catalog. See [localized names and descriptions](docs/wallpaper-adaptation.md#中英文名称与简介).
 
 The guide includes the [locale contract](docs/wallpaper-adaptation.md#语言同步v1-的可选扩展) available since Wallpaper Box v0.11.0 and the [wallpaper settings extension](docs/wallpaper-adaptation.md#可选壁纸设置通信) for Wallpaper Box v0.12.0 and later: custom settings pages, one configuration per wallpaper across the device, configuration reads and change events, the settings-page SDK, revision conflicts, and error handling. The base `protocolVersion` remains 1; detect the settings capability separately. Wallpapers that require this extension must declare `minAppVersion: "0.12.0"` or later.
 

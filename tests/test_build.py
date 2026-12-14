@@ -21,6 +21,25 @@ class Packages(unittest.TestCase):
             with self.subTest(patch=patch), self.assertRaises(ValueError):
                 build.validate_metadata({**valid, **patch}, "scene")
 
+    def test_localized_metadata(self):
+        valid = {"id": "scene", "name": "风景", "version": "1.0.0"}
+        build.validate_metadata({**valid, "locales": {"en": {"name": "Scene"}, "zh-CN": {"subtitle": "山间"}}}, "scene")
+        for locales in (None, [], {"en": "Scene"}, {"": {}}, {"en_US": {}}, {"a" * 65: {}},
+                        {str(i): {} for i in range(17)}, {"en": {"name": 1}}, {"en": {"name": "x" * 81}},
+                        {"en": {"subtitle": "x" * 81}}, {"en": {"description": "x" * 301}},
+                        {"en": {"descripton": "Typo"}}):
+            with self.subTest(locales=locales), self.assertRaisesRegex(ValueError, "locales"):
+                build.validate_metadata({**valid, "locales": locales}, "scene")
+
+    def test_official_wallpapers_have_english_metadata(self):
+        for path in (build.ROOT / "wallpapers").glob("*/module.json"):
+            with self.subTest(wallpaper=path.parent.name):
+                metadata = json.loads(path.read_text(encoding="utf-8"))
+                english = metadata["locales"]["en"]
+                for field in ("name", "description"):
+                    self.assertTrue(english[field].strip())
+                    self.assertNotEqual(english[field], metadata[field])
+
     def test_deterministic_packages_and_version_guard(self):
         with tempfile.TemporaryDirectory(prefix="wallpapers-build-") as temp:
             original_root = build.ROOT
@@ -36,6 +55,7 @@ class Packages(unittest.TestCase):
                 first = (root / "dist/test-scene-1.0.0.zip").read_bytes()
                 prior = root / "prior.json"
                 prior.write_bytes((root / "dist/catalog.json").read_bytes())
+                self.assertNotIn("locales", json.loads(prior.read_bytes())["wallpapers"][0])
                 build.build(prior)
                 self.assertEqual(first, (root / "dist/test-scene-1.0.0.zip").read_bytes())
                 (folder / "index.html").write_bytes(b"<h1>Scene</h1>\r\n")
@@ -46,6 +66,14 @@ class Packages(unittest.TestCase):
                 (folder / "index.html").write_text("<h1>Changed</h1>")
                 with self.assertRaisesRegex(ValueError, "Bump wallpaper version"):
                     build.build(prior)
+                metadata.update(version="1.0.1", locales={"en": {"name": "Scene", "description": "A quiet scene."}})
+                (folder / "module.json").write_text(json.dumps(metadata))
+                build.build(prior)
+                item = json.loads((root / "dist/catalog.json").read_bytes())["wallpapers"][0]
+                self.assertEqual(item["name"], metadata["name"])
+                self.assertEqual(item["locales"], metadata["locales"])
+                with zipfile.ZipFile(root / "dist/test-scene-1.0.1.zip") as archive:
+                    self.assertEqual(json.loads(archive.read("module.json"))["locales"], item["locales"])
             finally:
                 build.ROOT = original_root
 

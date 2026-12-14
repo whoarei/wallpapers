@@ -5,7 +5,13 @@
   "name": "矩阵回声",
   "subtitle": "MATRIX ECHO",
   "description": "诗句如歌词般在右下角逐行滚动，篆书、楷书与彝藏文字可点击查看注释。可在主程序壁纸设置中管理、导入诗词与文字，并同步到各屏幕。",
-  "version": "1.5.2",
+  "locales": {
+    "en": {
+      "name": "Matrix Echo",
+      "description": "Chinese poetry scrolls line by line in the lower right. Click floating characters to read their notes. Import and manage poems and characters in wallpaper settings across all displays."
+    }
+  },
+  "version": "1.5.3",
   "minAppVersion": "0.2.0",
   "entry": "index.html",
   "settings": { "entry": "settings.html" },

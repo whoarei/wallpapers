@@ -3,6 +3,7 @@
 function startScene() {
 const runtime = window.WallpaperRuntime;
 runtime.refresh();
+  const { t, set } = WallpaperI18n;
   const M = window.StarMath, data = window.ZENITH_DATA;
   const canvas = document.querySelector('#sky'), ctx = canvas.getContext('2d', { alpha: false });
   const $ = s => document.querySelector(s), KEY = 'zenith-sky.settings.v1:' + String(window.ZENITH_DEFAULTS?.profile || 'official').slice(0, 80);
@@ -52,19 +53,29 @@ runtime.refresh();
   let suspended = runtime.hostPaused || document.hidden, suspendedTime = baseTime;
   function currentTime(stamp = performance.now()) { return paused ? frozenTime : suspended ? suspendedTime : speed === 1 ? Date.now() : baseTime + (stamp - baseStamp) * speed; }
   function wake() { lastInput = performance.now(); document.body.classList.remove('idle'); }
-  function notify(message) { $('#notice').textContent = message; $('#notice').classList.add('visible'); clearTimeout(noticeTimer); noticeTimer = setTimeout(() => $('#notice').classList.remove('visible'), 4000); }
+  function notify(message) { set($('#notice'), message); $('#notice').classList.add('visible'); clearTimeout(noticeTimer); noticeTimer = setTimeout(() => $('#notice').classList.remove('visible'), 4000); }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(settings)); storageAvailable = true; } catch { storageAvailable = false; notify('设置已应用，本次环境无法保存；可在预览中导出桌面壁纸保留设置。'); } }
   const coordinates = s => `${Math.abs(s.latitude).toFixed(4)}° ${s.latitude < 0 ? 'S' : 'N'} / ${Math.abs(s.longitude).toFixed(4)}° ${s.longitude < 0 ? 'W' : 'E'}`;
+  function placeName(site, language = WallpaperI18n.locale) {
+    return site.source === 'manual' && site.name !== '我的观测点' ? site.name : t(site.name, language);
+  }
   function updateSite() {
-    const s = settings.site; $('#site-name').textContent = (s.source === 'example' ? '示例位置 · ' : '') + s.name; $('#site-coordinates').textContent = coordinates(s);
-    $('#location-status').textContent = s.source === 'example' ? '尚未设置位置，当前展示上海的示例天空。' : `当前观测点：${s.name}。${s.source === 'geolocation' ? '由设备提供的位置' : s.source === 'preset' ? '使用城市中心坐标' : '使用指定经纬度'}。`;
-    $('#place').value = s.source === 'example' ? '' : s.name; $('#latitude').value = s.latitude; $('#longitude').value = s.longitude;
+    const s = settings.site;
+    set($('#site-name'), () => (s.source === 'example' ? runtime.text('示例位置 · ', 'Example · ') : '') + placeName(s));
+    $('#site-coordinates').textContent = coordinates(s);
+    const origin = s.source === 'geolocation' ? '由设备提供的位置' : s.source === 'preset' ? '使用城市中心坐标' : '使用指定经纬度';
+    set($('#location-status'), s.source === 'example' ? '尚未设置位置，当前展示上海的示例天空。' :
+      () => runtime.text(`当前观测点：${s.name}。${origin}。`, `${placeName(s)} · ${t(origin)}`));
+    $('#place').value = s.source === 'example' ? '' : placeName(s);
+    $('#place').defaultValue = $('#place').value;
+    $('#latitude').value = s.latitude;
+    $('#longitude').value = s.longitude;
     document.querySelectorAll('[data-city]').forEach(b => b.setAttribute('aria-pressed', String(cities[Number(b.dataset.city)][0] === s.name && s.source === 'preset')));
     ['lines', 'names', 'grid'].forEach(k => $('#' + k).setAttribute('aria-pressed', String(settings[k])));
     cacheKey = ''; dirty = true;
   }
   function setSite(site) { if (!validSite(site)) throw new RangeError('Latitude must be −90…90 and longitude −180…180.'); locatedRequest++; $('#locate').disabled = false; settings.site = cleanSite(site); save(); updateSite(); wake(); render(); }
-  cities.forEach(([name, latitude, longitude], i) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.city = i; b.textContent = name; b.addEventListener('click', () => setSite({ name, latitude, longitude, source: 'preset' })); $('#city-list').append(b); });
+  cities.forEach(([name, latitude, longitude], i) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.city = i; set(b, name); b.addEventListener('click', () => setSite({ name, latitude, longitude, source: 'preset' })); $('#city-list').append(b); });
   function togglePanel(id, value) {
     const panel = $('#' + id), open = value === undefined ? panel.hidden : Boolean(value); panel.hidden = !open;
     const trigger = id === 'location-panel' ? $('#location-button') : $('#help'); trigger.setAttribute('aria-expanded', String(open));
@@ -75,20 +86,28 @@ runtime.refresh();
   $('#close-location').addEventListener('click', () => togglePanel('location-panel', false));
   $('#help').addEventListener('click', () => togglePanel('help-panel'));
   $('#close-help').addEventListener('click', () => togglePanel('help-panel', false));
-  $('#coordinates-form').addEventListener('submit', e => { e.preventDefault(); const latitude = $('#latitude').valueAsNumber, longitude = $('#longitude').valueAsNumber; if (!validSite({ latitude, longitude })) { $('#location-status').textContent = '请输入有效纬度（−90 至 90）和经度（−180 至 180）。'; return; } setSite({ name: $('#place').value.trim() || '我的观测点', latitude, longitude, source: 'manual' }); });
+  $('#coordinates-form').addEventListener('submit', e => {
+    e.preventDefault();
+    const latitude = $('#latitude').valueAsNumber, longitude = $('#longitude').valueAsNumber;
+    if (!validSite({ latitude, longitude })) {
+      set($('#location-status'), '请输入有效纬度（−90 至 90）和经度（−180 至 180）。');
+      return;
+    }
+    setSite({ name: $('#place').value.trim() || '我的观测点', latitude, longitude, source: 'manual' });
+  });
   function locate() {
-    if (desktop || !navigator.geolocation || !window.isSecureContext) { $('#location-status').textContent = '当前环境无法使用设备定位，请选择城市或在预览中输入经纬度。'; return; }
-    const request = ++locatedRequest; $('#locate').disabled = true; $('#location-status').textContent = '正在请求设备位置…也可以直接选择城市。';
+    if (desktop || !navigator.geolocation || !window.isSecureContext) { set($('#location-status'), '当前环境无法使用设备定位，请选择城市或在预览中输入经纬度。'); return; }
+    const request = ++locatedRequest; $('#locate').disabled = true; set($('#location-status'), '正在请求设备位置…也可以直接选择城市。');
     navigator.geolocation.getCurrentPosition(position => {
       if (request !== locatedRequest) return;
       const { latitude, longitude } = position.coords;
       if (validSite({ latitude, longitude })) setSite({ name: '我的位置', latitude, longitude, source: 'geolocation' });
-      else { $('#locate').disabled = false; $('#location-status').textContent = '设备未返回有效坐标，请选择城市或输入经纬度。'; }
-    }, error => { if (request !== locatedRequest) return; $('#locate').disabled = false; $('#location-status').textContent = error.code === 1 ? '未获得定位权限。可选择城市或输入经纬度。' : error.code === 3 ? '定位超时。可重试，或选择城市和经纬度。' : '暂时无法确定位置，请选择城市或输入经纬度。'; }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 86400000 });
+      else { $('#locate').disabled = false; set($('#location-status'), '设备未返回有效坐标，请选择城市或输入经纬度。'); }
+    }, error => { if (request !== locatedRequest) return; $('#locate').disabled = false; set($('#location-status'), error.code === 1 ? '未获得定位权限。可选择城市或输入经纬度。' : error.code === 3 ? '定位超时。可重试，或选择城市和经纬度。' : '暂时无法确定位置，请选择城市或输入经纬度。'); }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 86400000 });
   }
   $('#locate').addEventListener('click', locate);
   function setPaused(value) { const now = currentTime(); paused = Boolean(value); if (paused) frozenTime = now; else { baseTime = now; baseStamp = performance.now(); } $('#pause').textContent = paused ? '▷' : 'Ⅱ'; $('#pause').setAttribute('aria-pressed', String(paused)); runtime.setUserPaused(paused); dirty = true; render(); }
-  function setSpeed(value) { const now = currentTime(); speed = [1, 60, 600].includes(value) ? value : 1; baseTime = speed === 1 ? Date.now() : now; baseStamp = performance.now(); paused = false; $('#pause').textContent = 'Ⅱ'; $('#pause').setAttribute('aria-pressed', 'false'); $('#speed').textContent = speed === 1 ? '实时' : `${speed}×`; runtime.setUserPaused(paused); dirty = true; render(); }
+  function setSpeed(value) { const now = currentTime(); speed = [1, 60, 600].includes(value) ? value : 1; baseTime = speed === 1 ? Date.now() : now; baseStamp = performance.now(); paused = false; $('#pause').textContent = 'Ⅱ'; $('#pause').setAttribute('aria-pressed', 'false'); set($('#speed'), speed === 1 ? '实时' : `${speed}×`); runtime.setUserPaused(paused); dirty = true; render(); }
   function setTime(ms) { if (!Number.isFinite(ms)) throw new RangeError('Invalid observation time'); frozenTime = ms; paused = true; $('#pause').textContent = '▷'; $('#pause').setAttribute('aria-pressed', 'true'); runtime.setUserPaused(paused); dirty = true; render(); }
   function setZoom(value) { zoom = M.clamp(value, .65, 6); radius = Math.min(width, height) * .45 * zoom; dirty = true; }
   function resetView() { q = [0, 0, 0, 1]; setZoom(1.7); render(); }
@@ -121,8 +140,8 @@ runtime.refresh();
     const t = (n - colors[i - 1][0]) / (colors[i][0] - colors[i - 1][0]); return colors[i - 1][1].map((v, k) => Math.round(v + (colors[i][1][k] - v) * t)).join(',');
   }
   stars.forEach(s => { s.color = starColor(s.bv); });
-  function render() {
-    observationTime = currentTime(); currentFrame = M.frame(observationTime, settings.site.latitude, settings.site.longitude);
+  function render(time = currentTime()) {
+    observationTime = time; currentFrame = M.frame(observationTime, settings.site.latitude, settings.site.longitude);
     const key = `${Math.floor(observationTime / 1000)}:${settings.site.latitude}:${settings.site.longitude}`;
     if (cacheKey !== key) { starPositions = stars.map(s => M.horizontal(s.v, currentFrame)); cacheKey = key; }
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0); ctx.globalAlpha = 1;
@@ -153,13 +172,13 @@ runtime.refresh();
       occupied.push(rect); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = color; ctx.fillText(text, x, y);
     }
     if (settings.names) {
-      projectedStars.filter(s => s.magnitude < 2.3 && s.name && s.altitude > 7).sort((a, b) => a.magnitude - b.magnitude).forEach(s => label(s.name, s, '#bbc7cc9c', '10px "Microsoft YaHei",sans-serif', 0, 15));
-      constellations.filter(c => c.rank < 3 || zoom > 2).sort((a, b) => a.rank - b.rank).forEach(c => { const v = M.horizontal(c.v, currentFrame); if (v[2] > .12) label(c.name, projected(v), c.rank === 1 ? '#b5c1cc78' : '#9fadb650', '12px "Microsoft YaHei",sans-serif'); });
+      projectedStars.filter(s => s.magnitude < 2.3 && s.name && s.altitude > 7).sort((a, b) => a.magnitude - b.magnitude).forEach(s => label(t(s.name), s, '#bbc7cc9c', '10px "Microsoft YaHei",sans-serif', 0, 15));
+      constellations.filter(c => c.rank < 3 || zoom > 2).sort((a, b) => a.rank - b.rank).forEach(c => { const v = M.horizontal(c.v, currentFrame); if (v[2] > .12) label(t(c.name), projected(v), c.rank === 1 ? '#b5c1cc78' : '#9fadb650', '12px "Microsoft YaHei",sans-serif'); });
     }
     const zenith = projected([0, 0, 1]);
     if (onScreen(zenith, -15)) {
       ctx.strokeStyle = '#c7b78f85'; ctx.lineWidth = .7; ctx.beginPath(); ctx.arc(zenith.x, zenith.y, 5, 0, M.TAU); ctx.moveTo(zenith.x - 10, zenith.y); ctx.lineTo(zenith.x - 7, zenith.y); ctx.moveTo(zenith.x + 7, zenith.y); ctx.lineTo(zenith.x + 10, zenith.y); ctx.moveTo(zenith.x, zenith.y - 10); ctx.lineTo(zenith.x, zenith.y - 7); ctx.moveTo(zenith.x, zenith.y + 7); ctx.lineTo(zenith.x, zenith.y + 10); ctx.stroke();
-      label('天 顶', { x: zenith.x, y: zenith.y + 24 }, '#c8b8938c', '9px "Microsoft YaHei",sans-serif', 0, 0, true);
+      label(t('天 顶'), { x: zenith.x, y: zenith.y + 24 }, '#c8b8938c', '9px "Microsoft YaHei",sans-serif', 0, 0, true);
     }
     const directions = [[0, 1, '北', 'N'], [1, 0, '东', 'E'], [0, -1, '南', 'S'], [-1, 0, '西', 'W']];
     directions.forEach(([e, n, name, en]) => {
@@ -167,13 +186,14 @@ runtime.refresh();
       const dx = p.x - width * .5, dy = p.y - height * .5, margin = width < 700 ? 20 : 30;
       const k = Math.min(1, (width * .5 - margin) / Math.max(.001, Math.abs(dx)), (height * .5 - (width < 700 ? 90 : 28)) / Math.max(.001, Math.abs(dy)));
       const x = width * .5 + dx * k, y = height * .5 + dy * k;
-      ctx.textAlign = 'center'; ctx.fillStyle = '#a4b5c07a'; ctx.font = '10px "Microsoft YaHei",sans-serif'; ctx.fillText(name, x, y); ctx.fillStyle = '#9aabbb44'; ctx.font = '7px Consolas,monospace'; ctx.fillText(en, x, y + 12);
+      ctx.textAlign = 'center'; ctx.fillStyle = '#a4b5c07a'; ctx.font = '10px "Microsoft YaHei",sans-serif'; ctx.fillText(runtime.text(name, en), x, y); ctx.fillStyle = '#9aabbb44'; ctx.font = '7px Consolas,monospace'; if (WallpaperI18n.locale === 'zh-CN') ctx.fillText(en, x, y + 12);
     });
-    $('#star-count').textContent = `${above.toLocaleString()} 颗在地平线之上`;
-    const date = new Date(observationTime); $('#clock').textContent = date.toLocaleTimeString('zh-CN', { hour12: false });
-    $('#date').textContent = `${date.toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' })} · 设备时间 UTC${date.getTimezoneOffset() <= 0 ? '+' : '−'}${Math.abs(date.getTimezoneOffset() / 60)}`;
-    $('#time-mode').textContent = paused ? '观测暂停' : speed === 1 ? '此时 · 此地' : `时间加速 · ${speed}×`;
-    $('#caption').textContent = settings.site.source === 'example' ? '选择你的位置，展开属于此地的天空。' : '抬头，是此刻真实的星辰。';
+    const locale = WallpaperI18n.locale;
+    $('#star-count').textContent = above.toLocaleString(locale) + runtime.text(' 颗在地平线之上', ' stars above the horizon');
+    const date = new Date(observationTime); $('#clock').textContent = date.toLocaleTimeString(locale, { hour12: false });
+    $('#date').textContent = `${date.toLocaleDateString(locale, { year: 'numeric', month: '2-digit', day: '2-digit' })} · ${runtime.text('设备时间', 'Local')} UTC${date.getTimezoneOffset() <= 0 ? '+' : '−'}${Math.abs(date.getTimezoneOffset() / 60)}`;
+    $('#time-mode').textContent = paused ? t('观测暂停') : speed === 1 ? t('此时 · 此地') : runtime.text(`时间加速 · ${speed}×`, `Time lapse · ${speed}×`);
+    $('#caption').textContent = t(settings.site.source === 'example' ? '选择你的位置，展开属于此地的天空。' : '抬头，是此刻真实的星辰。');
     frames++; dirty = false;
   }
   function resize() {
@@ -200,19 +220,19 @@ runtime.refresh();
     if (e.code === 'KeyF' && runtime.capabilities.fullscreen) { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else document.documentElement.requestFullscreen().catch(() => notify('可使用 F11 进入浏览器全屏')); }
   });
   $('#export').addEventListener('click', async () => {
-    const button = $('#export'); button.disabled = true; button.textContent = '正在准备桌面壁纸…';
+    const button = $('#export'); button.disabled = true; WallpaperI18n.set(button, '正在准备桌面壁纸…');
     const snapshot = cleanSettings(settings);
     try {
-      const names = ['index.html', 'wallpaper-runtime.js', 'sky.css', 'astro.js', 'sky-data.js', 'settings.js', 'archive.js', 'sky.js', 'module.json', 'cover.jpg', 'NOTICE.txt'];
+      const names = ['index.html', 'wallpaper-runtime.js', 'wallpaper-i18n.js', 'en.js', 'sky.css', 'astro.js', 'sky-data.js', 'settings.js', 'archive.js', 'sky.js', 'module.json', 'cover.jpg', 'NOTICE.txt'];
       const files = await Promise.all(names.map(async name => {
         if (name === 'settings.js') return { name, data: 'window.ZENITH_DEFAULTS = ' + JSON.stringify({ ...snapshot, profile: 'configured-' + Date.now().toString(36) }, null, 2) + ';\n' };
         const response = await fetch(new URL(name, location.href)); if (!response.ok) throw new Error('asset unavailable');
-        if (name === 'module.json') { const metadata = await response.json(); metadata.name = `此刻星空 · ${snapshot.site.name}`; return { name, data: JSON.stringify(metadata, null, 2) + '\n' }; }
+        if (name === 'module.json') { const metadata = await response.json(); metadata.name = `此刻星空 · ${snapshot.site.name}`; metadata.locales.en.name = `The Sky Above You · ${placeName(snapshot.site, 'en')}`; return { name, data: JSON.stringify(metadata, null, 2) + '\n' }; }
         return { name, data: new Uint8Array(await response.arrayBuffer()) };
       }));
       const blob = StarArchive.zip(files), url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = 'zenith-sky.zip'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000); notify('已生成桌面壁纸。请在壁纸盒子的设置中导入此 ZIP。');
     } catch { notify('暂时无法导出。请在壁纸盒子的独立预览或本地网页服务中重试。'); }
-    finally { button.disabled = false; button.textContent = '保存此位置的桌面壁纸'; }
+    finally { button.disabled = false; WallpaperI18n.set(button, '保存此位置的桌面壁纸'); }
   });
   addEventListener('resize', resize); document.addEventListener('visibilitychange', () => { if (!document.hidden && !paused) { lastPaint = -Infinity; dirty = true; } });
   function loop(stamp) {
@@ -231,6 +251,13 @@ runtime.refresh();
     if (next && !suspended) suspendedTime = currentTime();
     if (!next && suspended && !paused && speed > 1) { baseTime = suspendedTime; baseStamp = performance.now(); }
     suspended = next; lastPaint = -Infinity; if (!paused) dirty = true; drag = null; wake();
+  });
+  WallpaperI18n.onChange(() => {
+    const input = $('#place'), site = settings.site;
+    if (site.source !== 'example' && input.value === input.defaultValue) {
+      input.defaultValue = input.value = placeName(site);
+    }
+    render(observationTime);
   });
   updateSite(); resize(); requestAnimationFrame(loop);
 }

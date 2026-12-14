@@ -202,7 +202,7 @@ const hash = data => createHash('sha256').update(data).digest('hex');
     await animals.close();
     await context.close();
 
-    const touch = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
+    const touch = await browser.newContext({ locale: 'zh-CN', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
     const mobile = await touch.newPage(); watch(mobile); await mobile.goto(url);
     await mobile.touchscreen.tap(190, 180); await mobile.waitForTimeout(400);
     s = await mobile.evaluate(() => getState()); assert.equal(s.interactions, 1); assert.equal(s.auto, false);

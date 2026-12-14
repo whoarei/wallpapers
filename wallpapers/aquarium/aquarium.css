@@ -26,3 +26,11 @@ html[data-scene-mode="desktop"] .controls b{display:inline}
 @media(max-width:650px){html[data-scene-mode="desktop"] .controls{flex-wrap:wrap;justify-content:center}html[data-scene-mode="desktop"] .controls button{padding:8px 6px;gap:5px}html[data-scene-mode="desktop"] .controls .divider{display:none}}
 
 html[data-scene-mode=desktop] .controls{max-width:calc(100% - 24px);flex-wrap:wrap;justify-content:center}html[data-scene-mode=desktop] .controls b{display:inline;font-size:10px}html[data-scene-mode=desktop] .controls button{gap:4px;padding:8px}
+html:lang(en) .brand h1 { letter-spacing: .04em; }
+html:lang(en) .brand p { display: none; }
+html:lang(en) .help-panel { max-height: calc(100% - 125px); overflow: auto; }
+html:lang(en) .help-panel dl { grid-template-columns: 50px 1fr; }
+@media (max-width: 450px) {
+  html:lang(en) .brand h1 { max-width: 125px; font-size: 16px; }
+  html:lang(en) .caption { max-width: calc(100% - 50px); }
+}

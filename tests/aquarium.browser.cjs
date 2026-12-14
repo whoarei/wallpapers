@@ -23,7 +23,7 @@ const output=process.env.QA_OUTPUT_DIR||fs.mkdtempSync(path.join(os.tmpdir(),'aq
   const origin='http://aquarium.test/';
   await page.context().route('**/*',route=>{
    if(route.request().url()===origin)return route.fulfill({contentType:'text/html; charset=utf-8',body:html});
-   if(route.request().url()===origin+'wallpaper-runtime.js')return route.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(root,'wallpaper-runtime.js'),'utf8')});
+   for(const script of ['wallpaper-runtime.js','wallpaper-i18n.js','en.js'])if(route.request().url()===origin+script)return route.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(root,script),'utf8')});
    if(route.request().url()===origin+'favicon.ico')return route.fulfill({status:204});
    external.push(route.request().url());return route.abort();
   });

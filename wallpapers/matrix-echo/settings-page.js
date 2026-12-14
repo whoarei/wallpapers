@@ -1,20 +1,24 @@
 (() => {
   'use strict';
+  const { set, text, errorText } = WallpaperI18n;
   window.addEventListener('DOMContentLoaded', () => {
     const $ = id => document.getElementById(id), C = window.MatrixCultureConfig;
     const runtime = { capabilities: { keyboard: true, pointer: 'native', pointerMove: false }, paused: true };
     let editor = null, base = {}, draft = null, revision = 0, loaded = false, busy = false, dirty = false, needsReload = false, wasEditing = false;
-    const feedback = message => { $('config-feedback').textContent = message; };
-    const fail = error => { $('config-error').textContent = String(error.message || error); $('config-error').hidden = false; };
+    const feedback = message => { set($('config-feedback'), message); };
+    const fail = error => { set($('config-error'), () => errorText(error)); $('config-error').hidden = false; };
     function payload() { return C.write(base, draft, Number($('config-speed').value), Number($('config-light').value)); }
     function update() {
       const editing = !$('poem-editor').hidden || !$('glyph-editor').hidden;
       let size = 0;
       if (draft) try { size = C.bytes(payload()); } catch (error) { fail(error); }
       const oversized = size > C.MAX_BYTES;
-      $('config-capacity').textContent = `配置容量：${(size / 1024).toFixed(1)} / 32 KiB${oversized ? '，请精简内容后再保存。' : ''}`;
+      const usage = (size / 1024).toFixed(1) + ' / 32 KiB';
+      set($('config-capacity'), () => text(
+        '配置容量：' + usage + (oversized ? '，请精简内容后再保存。' : ''),
+        'Storage used ' + usage + (oversized ? ' — reduce content before saving.' : '')));
       $('config-capacity').classList.toggle('over-limit', oversized);
-      $('config-draft-state').textContent = editing ? '请先完成或取消编辑。' : needsReload ? '保存未获确认，请重新读取配置。' : dirty ? '更改尚未保存。' : loaded ? '当前内容与已保存配置一致。' : '';
+      set($('config-draft-state'), editing ? '请先完成或取消编辑。' : needsReload ? '保存未获确认，请重新读取配置。' : dirty ? '更改尚未保存。' : loaded ? '当前内容与已保存配置一致。' : '');
       if (oversized) { $('config-details').open = true; feedback('配置超过 32 KiB，请精简后保存。'); }
       else if (editing && !busy) feedback('编辑中，请先点击「完成编辑」。');
       else if (wasEditing && !editing && !busy) feedback(dirty ? '更改尚未保存' : '');
@@ -40,10 +44,10 @@
         else editor.applySettings(value.culture);
         draft = editor.getState().settings;
         $('config-speed').value = String(value.speedIndex); $('config-light').value = String(value.lightIndex);
-        $('poem-editor').querySelector('button[type=submit]').textContent = '完成编辑';
-        $('glyph-editor').querySelector('button[type=submit]').textContent = '完成编辑';
+        set($('poem-editor').querySelector('button[type=submit]'), '完成编辑');
+        set($('glyph-editor').querySelector('button[type=submit]'), '完成编辑');
         editor.togglePanel(true); $('legacy-settings-hint').hidden = Boolean(saved);
-        $('culture-status').textContent = '';
+        set($('culture-status'), '');
         loaded = true; dirty = !saved; needsReload = false;
         feedback('已读取配置。');
       } catch (error) { fail(error); feedback('未能读取配置，已保留当前草稿。'); }

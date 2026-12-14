@@ -141,3 +141,13 @@ h1 { font-weight: 500; font-size: clamp(21px,2.3vw,30px); margin: 0 0 6px; lette
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important }
 }
+
+:lang(en) .subtitle { display: none }
+:lang(en) h1, :lang(en) .stop strong, :lang(en) #atlas footer button { letter-spacing: 0 }
+:lang(en) .stop strong { white-space: normal; line-height: 1.25; text-wrap: balance }
+:lang(en) .sphere { flex-shrink: 0 }
+:lang(en) #note { width: max-content; max-width: 92vw; text-align: center; white-space: normal; letter-spacing: .03em }
+@media (max-width: 750px), (max-height: 475px) {
+  :lang(en) #stops { grid-template-columns: repeat(auto-fit, minmax(146px, 1fr)) }
+  :lang(en) .stop strong { text-align: left }
+}

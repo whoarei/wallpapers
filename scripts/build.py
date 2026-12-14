@@ -13,6 +13,7 @@ from matrix_settings import collect as collect_matrix_settings
 ROOT = Path(__file__).resolve().parent.parent
 SLUG = re.compile(r"[a-z0-9][a-z0-9-]{0,63}\Z")
 VERSION = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\Z")
+TEXT_LIMITS = {"name": 80, "subtitle": 80, "description": 300}
 RESERVED = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))}
 
 
@@ -37,10 +38,19 @@ def validate_metadata(metadata, wallpaper_id):
         raise ValueError(f"Invalid wallpaper version: {wallpaper_id}")
     if type(metadata.get("schemaVersion", 1)) is not int or metadata.get("schemaVersion", 1) != 1 or metadata.get("type", "web") != "web":
         raise ValueError("Only schema 1 web wallpapers are supported")
-    for field, limit in (("name", 80), ("subtitle", 80), ("description", 300)):
+    for field, limit in TEXT_LIMITS.items():
         value = metadata.get(field, "")
         if not isinstance(value, str) or len(value) > limit or (field == "name" and not value.strip()):
             raise ValueError(f"Invalid {field}: {wallpaper_id}")
+    locales = metadata.get("locales", {})
+    if not isinstance(locales, dict) or len(locales) > 16:
+        raise ValueError(f"Invalid locales: {wallpaper_id}")
+    for locale, translations in locales.items():
+        if not re.fullmatch(r"[A-Za-z0-9-]{1,64}", locale) or not isinstance(translations, dict):
+            raise ValueError(f"Invalid locales entry: {wallpaper_id}")
+        for field, value in translations.items():
+            if field not in TEXT_LIMITS or not isinstance(value, str) or len(value) > TEXT_LIMITS[field]:
+                raise ValueError(f"Invalid locales.{locale}.{field}: {wallpaper_id}")
     minimum = metadata.get("minAppVersion", "0.2.0")
     if not isinstance(minimum, str) or not VERSION.fullmatch(minimum):
         raise ValueError(f"Invalid minimum app version: {wallpaper_id}")
@@ -140,7 +150,9 @@ def build(previous=None):
         package = archive_path.read_bytes()
         if len(package) > 128 * 1024 * 1024:
             raise ValueError("Compressed package exceeds download limit")
-        item = {key: metadata.get(key, "") for key in ("name", "subtitle", "description")}
+        item = {key: metadata.get(key, "") for key in TEXT_LIMITS}
+        if "locales" in metadata:
+            item["locales"] = metadata["locales"]
         item.update(id=folder.name, version=version, entry=entry,
                     minAppVersion=metadata.get("minAppVersion", "0.2.0"),
                     tags=metadata.get("tags", []), downloadUrl=base + archive_name,

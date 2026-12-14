@@ -45,17 +45,18 @@ function draw(){
  const console=ctx.createLinearGradient(0,bottom,0,height);console.addColorStop(0,'#17262e');console.addColorStop(.08,'#0b151f');console.addColorStop(1,'#050911');ctx.fillStyle=console;ctx.fillRect(width*.12,bottom,width*.76,height-bottom);
  ctx.strokeStyle='#7ba0ab33';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,height*.7);ctx.lineTo(width*.12,bottom);ctx.lineTo(width*.88,bottom);ctx.lineTo(width,height*.7);ctx.stroke();
  ctx.fillStyle='#0b141d';ctx.fillRect(0,0,width*.025,height);ctx.fillRect(width*.975,0,width*.025,height);ctx.strokeStyle='#52697844';ctx.beginPath();ctx.moveTo(width*.025,0);ctx.lineTo(width*.025,height*.73);ctx.moveTo(width*.975,0);ctx.lineTo(width*.975,height*.73);ctx.stroke();
- const second=Math.floor(Date.now()/1000);if(second!==clockSecond){clockSecond=second;clock=new Date().toLocaleTimeString('zh-CN',{hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'});}
- ctx.textAlign='center';ctx.font=`${compact?10:11}px "Segoe UI",sans-serif`;ctx.fillStyle='#6b8b98';ctx.fillText('OBSERVATION DECK  /  LOCAL TIME',width*.5,bottom+height*.054);
+ const second=Math.floor(Date.now()/1000);if(second!==clockSecond){clockSecond=second;clock=new Date().toLocaleTimeString(WallpaperI18n.locale,{hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'});}
+ ctx.textAlign='center';ctx.font=`${compact?10:11}px "Segoe UI",sans-serif`;ctx.fillStyle='#6b8b98';ctx.fillText(runtime.text('观测台  /  本地时间', 'OBSERVATION DECK  /  LOCAL TIME'),width*.5,bottom+height*.054);
  ctx.font=`300 ${compact?22:30}px Consolas,monospace`;ctx.fillStyle='#a5c4c5';ctx.fillText(clock,width*.5,bottom+height*.105);
- ctx.fillStyle='#526d7c';ctx.font='9px Consolas,monospace';if(!compact){ctx.textAlign='left';ctx.fillText('SECTOR 07  /  QUIET ORBIT',width*.16,bottom+height*.09);ctx.textAlign='right';ctx.fillText('OPTICAL ARRAY  ·  NOMINAL',width*.84,bottom+height*.09);}
+ ctx.fillStyle='#526d7c';ctx.font='9px Consolas,monospace';if(!compact){ctx.textAlign='left';ctx.fillText(runtime.text('第 07 星区  /  静谧轨道', 'SECTOR 07  /  QUIET ORBIT'),width*.16,bottom+height*.09);ctx.textAlign='right';ctx.fillText(runtime.text('光学阵列  ·  正常', 'OPTICAL ARRAY  ·  NOMINAL'),width*.84,bottom+height*.09);}
  const dotX=width*.5-36;for(let i=0;i<5;i++)circle(ctx,dotX+i*18,bottom+height*.14,1.4,i===Math.floor(time*.3)%5?'#9cc7ab':'#314b51');
  frames++;
 }
 function tick(now){if(runtime.paused){last=lastPaint=0;requestAnimationFrame(tick);return;}if(!last)last=now;if(now-lastPaint>=1000/30-.3){const dt=Math.min((now-last)/1000,.1);last=now;lastPaint=now;if(!paused)time+=dt;draw();}requestAnimationFrame(tick);}
-function toggle(){paused=!paused;runtime.setUserPaused(paused);const button=document.getElementById('pause');button.textContent=paused?'继续':'暂停';button.setAttribute('aria-pressed',String(paused));}
+function toggle(){paused=!paused;runtime.setUserPaused(paused);const button=document.getElementById('pause');WallpaperI18n.set(button, paused?'继续':'暂停');button.setAttribute('aria-pressed',String(paused));}
 document.getElementById('pause').onclick=toggle;
 document.addEventListener('keydown',event=>{if(event.repeat||event.ctrlKey||event.altKey||event.metaKey)return;if(event.code==='Space'){event.preventDefault();toggle();}if(event.key.toLowerCase()==='f'&&runtime.capabilities.fullscreen){if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});else document.documentElement.requestFullscreen().catch(()=>{});}});
+WallpaperI18n.onChange(draw);
 runtime.onStateChange(()=>{last=lastPaint=0;});
 addEventListener('resize',resize);document.addEventListener('visibilitychange',()=>{last=0;lastPaint=0;});
 makePlanet();resize();draw();requestAnimationFrame(tick);

@@ -3,6 +3,10 @@
   'use strict';
   const PAGE_SIZE = 40;
   const collection = entry => entry.collection || '未分类';
+  function label(value) {
+    return root.WallpaperI18n?.locale === 'en' && Object.hasOwn(root.MatrixFilterNames, value)
+      ? root.MatrixFilterNames[value] : value;
+  }
   function deck(random = Math.random) {
     let queue = [], signature = '', last = '';
     return Object.freeze({ next(entries) {
@@ -24,8 +28,12 @@
       const select = $(suffix); if (!select) return;
       const all = [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'zh-CN'));
       const signature = all.join('\n'); if (select.dataset.options === signature) return;
-      select.dataset.options = signature; const previous = select.value, first = select.options[0].textContent;
-      select.replaceChildren(new Option(first, ''), ...all.map(value => new Option(value, value)));
+      select.dataset.options = signature; const previous = select.value, first = select.options[0];
+      select.replaceChildren(first, ...all.map(value => {
+        const option = new Option(value, value);
+        WallpaperI18n.set(option, () => label(value));
+        return option;
+      }));
       if (all.includes(previous)) select.value = previous;
     }
     for (const suffix of ['collection', 'dynasty', 'tag', 'filter']) $(suffix)?.addEventListener('change', () => { page = 0; render(); });
@@ -53,16 +61,18 @@
           focusId = '';
         }
         const pages = Math.max(1, Math.ceil(matches.length / PAGE_SIZE)); page = Math.min(page, pages - 1);
-        $('page-status').textContent = `${matches.length} 条结果 · 第 ${page + 1} / ${pages} 页`;
+        const total = matches.length;
+        WallpaperI18n.set($('page-status'), () => WallpaperI18n.text(
+          `${total} 条结果 · 第 ${page + 1} / ${pages} 页`, `${total} results · Page ${page + 1} / ${pages}`));
         $('previous').disabled = page === 0; $('next').disabled = page + 1 >= pages;
         const button = $('collection-toggle'); button.hidden = !group || !editable;
-        button.textContent = excluded().includes(group) ? '启用此选集' : '停用此选集';
+        WallpaperI18n.set(button, excluded().includes(group) ? '启用此选集' : '停用此选集');
         button.setAttribute('aria-pressed', String(!excluded().includes(group)));
         return matches.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
       }
     });
   }
-  const api = Object.freeze({ PAGE_SIZE, collection, deck, create });
+  const api = Object.freeze({ PAGE_SIZE, collection, label, deck, create });
   root.MatrixLibrary = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

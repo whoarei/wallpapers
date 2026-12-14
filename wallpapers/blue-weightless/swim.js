@@ -47,7 +47,7 @@ runtime.refresh();
     g.beginPath(); points.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fillStyle = fill; g.fill();
   }
   function toast(message) {
-    $('toast').textContent = message; $('toast').classList.add('visible'); clearTimeout(toastTimer);
+    WallpaperI18n.set($('toast'), message); $('toast').classList.add('visible'); clearTimeout(toastTimer);
     toastTimer = setTimeout(() => $('toast').classList.remove('visible'), 2000);
   }
   function wake() { lastActivity = performance.now(); document.body.classList.remove('idle'); }
@@ -261,9 +261,9 @@ runtime.refresh();
   function updateUI(state) {
     if (chapter !== state.stage) {
       chapter = state.stage;
-      $('chapter-number').textContent = `0${chapter + 1} / 07`; $('chapter-name').textContent = stages[chapter].title; $('chapter-note').textContent = stages[chapter].note;
+      $('chapter-number').textContent = `0${chapter + 1} / 07`; WallpaperI18n.set($('chapter-name'), stages[chapter].title); WallpaperI18n.set($('chapter-note'), stages[chapter].note);
       document.querySelectorAll('[data-stage]').forEach((b, i) => { if (i === chapter) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); });
-      $('scrubber').setAttribute('aria-valuetext', stages[chapter].title);
+      WallpaperI18n.set($('scrubber'), stages[chapter].title, 'aria-valuetext');
     }
     $('timeline-fill').style.width = `${time / DURATION * 100}%`;
     if (!seeking) $('scrubber').value = String(time);
@@ -297,9 +297,9 @@ runtime.refresh();
     draw();
   }
   function syncControls() {
-    $('pause').setAttribute('aria-pressed', String(paused)); $('pause-label').textContent = paused ? '继续' : '暂停'; $('pause-icon').textContent = paused ? '▷' : 'Ⅱ';
-    $('follow').setAttribute('aria-pressed', String(following)); $('follow-label').textContent = following ? '跟随' : '自由'; $('mode-label').textContent = following ? '随她，游过一整个黄昏' : '自由探索 · 轻点「跟随」回到她身边';
-    $('garden').setAttribute('aria-pressed', String(garden)); $('speed').textContent = `${speed}×`; $('speed').setAttribute('aria-label', `播放速度 ${speed} 倍`);
+    $('pause').setAttribute('aria-pressed', String(paused)); WallpaperI18n.set($('pause-label'), paused ? '继续' : '暂停'); $('pause-icon').textContent = paused ? '▷' : 'Ⅱ';
+    $('follow').setAttribute('aria-pressed', String(following)); WallpaperI18n.set($('follow-label'), following ? '跟随' : '自由'); WallpaperI18n.set($('mode-label'), following ? '随她，游过一整个黄昏' : '自由探索 · 轻点「跟随」回到她身边');
+    $('garden').setAttribute('aria-pressed', String(garden)); $('speed').textContent = `${speed}×`; WallpaperI18n.set($('speed'), () => runtime.text(`播放速度 ${speed} 倍`, `Playback speed ${speed}×`), 'aria-label');
   }
   function seek(value) {
     if (!Number.isFinite(Number(value))) return;
@@ -320,7 +320,7 @@ runtime.refresh();
   $('pause').addEventListener('click', togglePause); $('follow').addEventListener('click', toggleFollow); $('garden').addEventListener('click', toggleGarden);
   $('speed').addEventListener('click', () => { speed = speed === .5 ? 1 : speed === 1 ? 1.5 : .5; syncControls(); save(); wake(); });
   $('fullscreen').addEventListener('click', fullscreen); $('help').addEventListener('click', () => help($('help-panel').hidden)); $('close-help').addEventListener('click', () => help(false));
-  document.addEventListener('fullscreenchange', () => $('fullscreen').setAttribute('aria-label', document.fullscreenElement ? '退出全屏' : '进入全屏'));
+  document.addEventListener('fullscreenchange', () => WallpaperI18n.set($('fullscreen'), document.fullscreenElement ? '退出全屏' : '进入全屏', 'aria-label'));
   document.querySelectorAll('[data-stage]').forEach(b => b.addEventListener('click', () => seek(stages[Number(b.dataset.stage)].start)));
   $('scrubber').addEventListener('pointerdown', () => { seeking = true; });
   $('scrubber').addEventListener('input', e => { seek(e.target.value); });
@@ -384,8 +384,10 @@ runtime.refresh();
     character.setCycles(cycles, SwimMotion);
     ready = true; updateFish(1, J.sample(time)); $('loading').classList.add('loaded'); draw(); requestAnimationFrame(tick);
   }).catch(() => {
-    $('loading').textContent = '画面素材未能加载，请重新打开这张壁纸。';
-    const retry = document.createElement('button'); retry.textContent = '重新加载'; retry.style.cssText = 'margin-top:24px;padding:10px 18px;border:1px solid #d6f3e080;border-radius:7px;background:#165f72'; retry.addEventListener('click', () => location.reload()); $('loading').appendChild(retry);
+    const message = document.createElement('span');
+    WallpaperI18n.set(message, '画面素材未能加载，请重新打开这张壁纸。');
+    $('loading').replaceChildren(message);
+    const retry = document.createElement('button'); WallpaperI18n.set(retry, '重新加载'); retry.style.cssText = 'margin-top:24px;padding:10px 18px;border:1px solid #d6f3e080;border-radius:7px;background:#165f72'; retry.addEventListener('click', () => location.reload()); $('loading').appendChild(retry);
   });
 }
 if (document.readyState !== 'complete') document.addEventListener('DOMContentLoaded', startScene, { once: true });

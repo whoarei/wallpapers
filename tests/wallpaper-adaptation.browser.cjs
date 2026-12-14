@@ -49,10 +49,68 @@ async function setHostPause(page, paused, pauseReason = 'manual') {
     if (typeof window.__SCREEN_GARDEN_SET_PAUSED === 'function') {
       __SCREEN_GARDEN_SET_PAUSED({ paused, pauseReason: paused ? pauseReason : 'none' }); return;
     }
-    window.__hostSnapshot = { paused, pauseReason: paused ? pauseReason : 'none' };
+    window.__hostSnapshot = { ...window.__hostSnapshot, paused, pauseReason: paused ? pauseReason : 'none' };
     // Listeners must re-read the snapshot instead of trusting event.detail.
     dispatchEvent(new CustomEvent('wallpaperhost:statechange', { detail: { paused: !paused } }));
   }, { paused, pauseReason });
+}
+async function setHostLocale(page, locale) {
+  return page.evaluate(locale => {
+    if (typeof window.__SCREEN_GARDEN_SET_LOCALE === 'function') {
+      __SCREEN_GARDEN_SET_LOCALE(locale);
+    } else if (window.__hostSnapshot) {
+      window.__hostSnapshot.locale = locale;
+      dispatchEvent(new CustomEvent('wallpaperhost:statechange', { detail: wallpaperHost.getState() }));
+    } else return null; // Older host wrappers lack the optional locale extension.
+    return window.wallpaperApp?.getActions() ?? [];
+  }, locale);
+}
+async function checkLocale(page, slug, name) {
+  const metadata = JSON.parse(fs.readFileSync(path.join(root, slug, 'module.json'), 'utf8'));
+  const initial = await page.evaluate(() => wallpaperHost.instanceId);
+  // Preview has neither host pause nor actions. Locale is an independent field.
+  await setHostLocale(page, 'zh-CN');
+  assert.ok((await page.title()).includes(metadata.name));
+  await page.evaluate(() => document.querySelector('#pause').click());
+  const paused = await state(page, name);
+  if (slug === 'zenith-sky') {
+    await page.evaluate(() => { document.querySelector('#place').value = '我的观星地'; });
+  }
+  assert.ok(paused.paused);
+  await setHostLocale(page, 'en');
+  if (slug === 'matrix-echo') {
+    assert.equal(await page.locator('#poem-dynasty-filter option[value="唐"]').textContent(), 'Tang');
+  }
+  assert.equal(await page.title(), metadata.locales.en.name);
+  assert.equal(await page.locator('html').getAttribute('lang'), 'en');
+  const untranslated = await page.evaluate(() => {
+    const missed = [];
+    for (const el of document.querySelectorAll('body *')) {
+      // Poems, original catalog entries and the glyph sample are display content.
+      if (el.closest('script,style,.poem-row,.poetry-echo,#floating-script,#glyph-note') &&
+          !el.matches('button:not(.floating-glyph)')) continue;
+      const fields = [...el.childNodes].filter(node => node.nodeType === Node.TEXT_NODE).map(node => node.data);
+      for (const attr of ['title', 'aria-label', 'aria-valuetext', 'placeholder']) {
+        if (!(el.id === 'glyph-character' && attr === 'placeholder')) fields.push(el.getAttribute(attr));
+      }
+      for (const field of fields) if (/\p{Script=Han}/u.test(field)) missed.push(field.trim());
+    }
+    return missed;
+  });
+  assert.deepEqual(untranslated, [], 'untranslated UI in ' + slug);
+  if (slug === 'across-the-stars') assert.equal(await page.locator('#pause').getAttribute('aria-label'), 'Resume');
+  else if (slug !== 'zenith-sky') assert.match(await page.locator('#pause').textContent(), /Resume/);
+  await setHostLocale(page, 'zh-CN');
+  if (slug === 'across-the-stars') assert.equal(await page.locator('#pause').getAttribute('aria-label'), '继续');
+  else if (slug !== 'zenith-sky') assert.match(await page.locator('#pause').textContent(), /继续/);
+  const after = await state(page, name);
+  assert.ok(after.paused);
+  assert.equal(after.time, paused.time);
+  assert.equal(after.observationTime, paused.observationTime);
+  if (slug === 'zenith-sky') assert.equal(await page.locator('#place').inputValue(), '我的观星地');
+  assert.equal(await page.evaluate(() => wallpaperHost.instanceId), initial);
+  await page.evaluate(() => document.querySelector('#pause').click());
+  await setHostLocale(page, 'en');
 }
 async function checkButtons(page) {
   const bad = await page.evaluate(() => [...document.querySelectorAll('button')].flatMap(button => {
@@ -74,6 +132,23 @@ async function checkActions(page, slug, name) {
   assert.deepEqual(await page.evaluate(() => wallpaperApp.getActions().map(a => a.id)), expectedActions);
   assert.equal(await page.evaluate(() => wallpaperApp.getActions()[0].enabled), false);
   assert.equal((await invoke('initial')).code, 'PAUSED');
+  const english = await setHostLocale(page, 'en');
+  if (english) {
+    assert.deepEqual(english.map(a => a.id), expectedActions);
+    for (const action of english) {
+      assert.match(action.label, /^[a-zA-Z ]{1,32}$/);
+      assert.equal(action.disabledReason, 'Resume the wallpaper first.');
+      assert.equal(action.enabled, false);
+    }
+    assert.match((await invoke('paused-en')).message, /resume/i);
+    const chinese = await setHostLocale(page, 'zh-CN');
+    assert.deepEqual(chinese.map(a => a.id), expectedActions);
+    for (const action of chinese) {
+      assert.match(action.label, /\p{Script=Han}/u);
+      assert.equal(action.disabledReason, '画面已暂停，请先继续。');
+    }
+    assert.equal(await page.evaluate(() => wallpaperHost.instanceId), currentInstance);
+  }
   await setHostPause(page, false);
   const first = await invoke('first'); assert.equal(first.ok, true);
   const after = await state(page, name);
@@ -101,7 +176,12 @@ async function checkActions(page, slug, name) {
     for (let i = 0; i < 9; i++) { reply = await invoke('fill-' + i); if (!reply.ok) break; }
     assert.equal(reply.code, 'DISABLED');
     assert.deepEqual(await page.evaluate(() => wallpaperApp.getActions().map(a => a.id)), expectedActions);
-  assert.equal(await page.evaluate(() => wallpaperApp.getActions()[0].enabled), false);
+    assert.equal(await page.evaluate(() => wallpaperApp.getActions()[0].enabled), false);
+    if (english) {
+      const [feed] = await setHostLocale(page, 'en');
+      assert.equal(feed.disabledReason, 'Wait for the fish to finish eating.');
+      assert.equal((await invoke('full-en')).message, feed.disabledReason);
+    }
     assert.equal((await invoke('first')).ok, true, 'cached success survives later capacity limits');
   }
   for (let i = 0; i < 128; i++) await invoke('evict-' + i, 'unknown-action');
@@ -113,7 +193,7 @@ async function checkActions(page, slug, name) {
   try {
     for (const [slug, name] of Object.entries(scenes).filter(([slug]) => !process.env.WALLPAPER_FILTER || slug === process.env.WALLPAPER_FILTER)) {
       for (const mode of ['browser', 'preview', 'desktop', 'legacy', 'unsupported', 'desktop-no-move']) {
-        const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, offline: true });
+        const context = await browser.newContext({ locale: 'en-US', viewport: { width: 1440, height: 900 }, offline: true });
         const errors = [], external = [];
         await context.route('**/*', route => {
           const u = new URL(route.request().url());
@@ -163,8 +243,12 @@ async function checkActions(page, slug, name) {
         try {
           await page.goto('https://wallpaper.test/');
           await page.waitForFunction(name => window[name]?.getState().ready !== false && window[name], name, { polling: 100 });
+          if (mode === 'browser' || mode === 'legacy') {
+            assert.equal(await page.locator('html').getAttribute('lang'), 'en', 'fall back to the browser language');
+          }
           const desktop = mode === 'desktop' || mode === 'legacy' || mode === 'desktop-no-move';
           assert.equal(await page.evaluate(() => WallpaperRuntime.mode), desktop ? 'desktop' : mode === 'unsupported' ? 'browser' : mode);
+          if (mode === 'preview') await checkLocale(page, slug, name);
           if (desktop) {
             assert.equal(await page.locator('#fullscreen').isVisible().catch(() => false), false);
             if (await page.locator('#help').count()) {

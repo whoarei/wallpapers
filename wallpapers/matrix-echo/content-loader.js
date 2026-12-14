@@ -16,10 +16,10 @@
         await new Promise((resolve, reject) => {
           const script = document.createElement('script'); script.src = name;
           script.onload = () => { script.remove(); resolve(); };
-          script.onerror = () => { script.remove(); reject(Error('无法读取离线内容：' + name)); };
+          script.onerror = () => { script.remove(); reject(Object.assign(new Error('无法读取离线内容：' + name), { english: t => t('无法读取离线内容：') + ': ' + name })); };
           document.head.append(script);
         });
-        if (!Array.isArray(window.MATRIX_DATA_PARTS?.[name])) throw Error('内容分片格式无效：' + name);
+        if (!Array.isArray(window.MATRIX_DATA_PARTS?.[name])) throw Object.assign(new Error('内容分片格式无效：' + name), { english: t => t('内容分片格式无效：') + ': ' + name });
       }
     }
     await Promise.all(Array.from({ length: Math.min(6, names.length) }, worker));

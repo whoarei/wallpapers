@@ -45,11 +45,11 @@
       document.querySelector(`#value-${key}`).textContent = `${Math.round(preferences[key] * 100)}%`;
       form.elements.namedItem(key).setAttribute('aria-valuetext', `${Math.round(preferences[key] * 100)}%`);
     }
-    document.querySelector('#quality-note').textContent = {
+    WallpaperI18n.set(document.querySelector('#quality-note'), {
       eco: '减少动态细节与耗电，适合长时间陪伴。',
       balanced: '平衡清晰度与日常运行负担。',
       high: '呈现更多清晰细节，适合高分辨率屏幕。'
-    }[preferences.quality];
+    }[preferences.quality]);
     panel?.querySelectorAll('[data-cycle]').forEach(button => {
       const input = form.elements.namedItem(button.dataset.cycle);
       button.textContent = input.selectedOptions[0].textContent + ' ↻';
@@ -62,7 +62,7 @@
   function announce(text) {
     if (!saved) return;
     clearTimeout(savedAnnouncement);
-    savedAnnouncement = setTimeout(() => { saved.textContent = text; }, 250);
+    savedAnnouncement = setTimeout(() => { WallpaperI18n.set(saved, text); }, 250);
   }
   function dispatch() {
     window.dispatchEvent(new CustomEvent('ocean-preferences-change', { detail: { ...preferences } }));
@@ -136,7 +136,7 @@
       input.hidden = true;
       const button = document.createElement('button');
       button.type = 'button'; button.dataset.cycle = input.name; button.className = 'preference-cycle';
-      button.setAttribute('aria-label', input.previousElementSibling.textContent + '，点击切换');
+      WallpaperI18n.set(button, () => input.previousElementSibling.textContent + window.WallpaperRuntime.text('，点击切换', ', click to change'), 'aria-label');
       button.addEventListener('click', event => {
         event.preventDefault();
         input.selectedIndex = (input.selectedIndex + 1) % input.options.length;
@@ -150,7 +150,10 @@
       for (const step of [-1, 1]) {
         const button = document.createElement('button'); button.type = 'button';
         button.dataset.adjust = input.name; button.dataset.step = String(step); button.textContent = step < 0 ? '−' : '+';
-        button.setAttribute('aria-label', input.parentElement.querySelector('span').textContent + (step < 0 ? '降低' : '提高'));
+        const label = input.parentElement.querySelector('span');
+        WallpaperI18n.set(button, () => window.WallpaperRuntime.text(
+          label.textContent + (step < 0 ? '降低' : '提高'),
+          (step < 0 ? 'Decrease ' : 'Increase ') + label.textContent), 'aria-label');
         button.addEventListener('click', event => {
           event.preventDefault();
           input.value = String(Math.max(Number(input.min), Math.min(Number(input.max), Number(input.value) + step * Number(input.step))));
@@ -161,7 +164,7 @@
       input.after(group);
     }
     const sections = [...form.querySelectorAll('fieldset')];
-    const tabs = document.createElement('nav'); tabs.className = 'desktop-preference-tabs'; tabs.setAttribute('aria-label', '偏好分类');
+    const tabs = document.createElement('nav'); tabs.className = 'desktop-preference-tabs'; WallpaperI18n.set(tabs, '偏好分类', 'aria-label');
     sections.forEach((section, index) => {
       const button = document.createElement('button'); button.type = 'button';
       button.textContent = section.querySelector('legend').textContent;
@@ -169,9 +172,11 @@
         sections.forEach((item, i) => { item.hidden = i !== index; });
         [...tabs.children].forEach((item, i) => item.setAttribute('aria-pressed', String(i === index)));
       });
+      WallpaperI18n.onChange(() => { button.textContent = section.querySelector('legend').textContent; });
       button.setAttribute('aria-pressed', String(index === 0)); section.hidden = index !== 0; tabs.append(button);
     });
     form.before(tabs); sync();
+    WallpaperI18n.onChange(sync);
   }
   if (document.readyState === 'complete') configureDesktop();
   else document.addEventListener('DOMContentLoaded', configureDesktop, { once: true });

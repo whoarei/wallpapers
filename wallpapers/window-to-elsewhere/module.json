@@ -5,7 +5,13 @@
   "name": "通往别处的窗户",
   "subtitle": "A WINDOW TO ELSEWHERE",
   "description": "无框落地窗外是远山和湖泊，窗前的地板上放着盆栽，矮桌上有杯热咖啡。擦窗机缓缓爬过玻璃，雨天留下渐渐淡去的擦痕。",
-  "version": "1.0.3",
+  "locales": {
+    "en": {
+      "name": "A Window to Elsewhere",
+      "description": "A lake and distant mountains fill a floor-to-ceiling window. A cup of coffee steams beside the plants as a window cleaner glides across the glass, leaving fading trails in the rain."
+    }
+  },
+  "version": "1.0.4",
   "minAppVersion": "0.2.0",
   "entry": "index.html",
   "cover": "cover.jpg",

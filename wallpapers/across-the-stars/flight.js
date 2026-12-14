@@ -1,5 +1,6 @@
 (() => {
   'use strict';
+  const { set, t } = WallpaperI18n;
   const sectors = [
     // Names, radio callsigns, light source, interior bounce and portrait framing.
     {
@@ -139,7 +140,7 @@
     saveTime = state.time;
   }
   function notify(message) {
-    $('note').textContent = message;
+    set($('note'), message);
     $('note').classList.add('show');
     clearTimeout(tip);
     tip = setTimeout(() => $('note').classList.remove('show'), 1800);
@@ -163,15 +164,15 @@
   function refresh() {
     const s = state;
     s.refresh = true;
-    $('world').setAttribute('aria-label', '飞船驾驶舱第一视角 · ' + sectors[s.sector].name);
+    set($('world'), () => t('飞船驾驶舱第一视角') + ' · ' + t(sectors[s.sector].name), 'aria-label');
     $('auto').setAttribute('aria-pressed', String(auto));
     $('look').setAttribute('aria-pressed', String(follow));
     $('pause').setAttribute('aria-pressed', String(manualPause));
-    $('pause').setAttribute('aria-label', manualPause ? '继续' : '暂停');
+    set($('pause'), manualPause ? '继续' : '暂停', 'aria-label');
     $('pause')
       .querySelector('path')
       .setAttribute('d', manualPause ? 'M7 5v14l11-7z' : 'M8 5.5v13m8-13v13');
-    $('fullscreen').setAttribute('aria-label', document.fullscreenElement ? '退出全屏' : '全屏');
+    set($('fullscreen'), document.fullscreenElement ? '退出全屏' : '全屏', 'aria-label');
     $('fullscreen')
       .querySelector('path')
       .setAttribute(
@@ -182,11 +183,11 @@
       );
     $('speed').querySelector('b').textContent = s.speed + '×';
     const level = s.lamps === 1 ? '微光' : s.lamps === 0 ? '熄屏' : '夜间';
-    $('lights').querySelector('b').textContent = level;
-    $('lamps').setAttribute('aria-label', '舱灯 · ' + level);
-    $('quality').querySelector('b').textContent = qualities[quality];
-    $('throttle').setAttribute('aria-label', '航速 ' + s.speed + '×');
-    $('clock').setAttribute('aria-label', s.local ? '查看航行里程' : '查看本地时间');
+    set($('lights').querySelector('b'), level);
+    set($('lamps'), () => t('舱灯') + ' · ' + t(level), 'aria-label');
+    set($('quality').querySelector('b'), qualities[quality]);
+    set($('throttle'), () => t('航速') + ' ' + s.speed + '×', 'aria-label');
+    set($('clock'), s.local ? '查看航行里程' : '查看本地时间', 'aria-label');
     document.body.classList.toggle('hold', manualPause);
     updateLog();
     for (const [i, btn] of stops.entries()) {
@@ -309,7 +310,8 @@
       b.style.setProperty('--y', row[i] + '%');
       if (s.file) b.style.setProperty('--photo', 'url("' + imageURL(s.file) + '")');
       b.innerHTML =
-        '<span class="sphere"></span><small>0' + (i + 1) + '</small><strong>' + s.name + '</strong>';
+        '<span class="sphere"></span><small>0' + (i + 1) + '</small><strong></strong>';
+      set(b.querySelector('strong'), s.name);
       b.onclick = () => {
         closeAtlas();
         jump(i);
@@ -334,7 +336,7 @@
     $('fullscreen').onclick = fullscreen;
     $('throttle').onclick = () => {
       action('speed');
-      notify('巡航速度  ' + state.speed + '×');
+      notify(() => t('巡航速度') + ' ' + state.speed + '×');
     };
     $('lamps').onclick = () => action('lights');
     $('jump').onclick = next;
@@ -399,7 +401,7 @@
     rt.registerActions([
       {
         id: 'next',
-        label: '跃迁至下一站',
+        get label() { return t('跃迁至下一站'); },
         run: () => {
           next();
           return { destination: destination?.id ?? state.sector };
@@ -407,7 +409,7 @@
       },
       {
         id: 'scan',
-        label: '扫描星域',
+        get label() { return t('扫描星域'); },
         run: () => {
           scan();
           return { sector: state.sector };
@@ -415,7 +417,7 @@
       },
       {
         id: 'speed',
-        label: '切换航速',
+        get label() { return t('切换航速'); },
         run: () => {
           action('speed');
           return { speed: state.speed };
@@ -423,7 +425,7 @@
       },
       {
         id: 'lamps',
-        label: '切换舱灯',
+        get label() { return t('切换舱灯'); },
         run: () => {
           action('lights');
           return { lamps: state.lamps };
@@ -536,7 +538,7 @@
   function boot() {
     start().catch((e) => {
       console.error(e);
-      $('note').textContent = '未能载入场景，请检查素材是否完整。';
+      set($('note'), '未能载入场景，请检查素材是否完整。');
       $('note').classList.add('show');
     });
   }

@@ -148,7 +148,7 @@ function watch(page) {
     assert.equal((await state(lowGpu)).character.mode, 'pose-cycle', 'stroke cycles also work without WebGL');
     await lowGpu.screenshot({ path: path.join(output, 'fallback.jpg'), type: 'jpeg', quality: 90 }); await fallback.close();
     // Asset failures must expose a usable recovery control instead of a blank scene.
-    const failed = await browser.newContext({ offline: true }); await route(failed, true);
+    const failed = await browser.newContext({ locale: 'zh-CN', offline: true }); await route(failed, true);
     const broken = await failed.newPage(); await broken.goto(origin); await broken.locator('#loading button').waitFor(); assert.match(await broken.locator('#loading').textContent(), /重新加载/); await failed.close();
     const incomplete = await browser.newContext({ reducedMotion: 'reduce', offline: true }); await route(incomplete, false, 'freestyle-cycle.png');
     const partial = await incomplete.newPage(); await partial.goto(origin); await partial.waitForFunction(() => blueWeightless.getState().ready);

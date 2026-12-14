@@ -186,7 +186,7 @@ runtime.refresh();
     width=Math.max(280,Math.round(innerWidth/scale));height=Math.max(180,Math.round(innerHeight/scale));
     canvas.width=width;canvas.height=height;ctx.imageSmoothingEnabled=false;draw();
   }
-  function setPaused(value){paused=Boolean(value);runtime.setUserPaused(paused);document.querySelector('#pause').textContent=paused?'继续':'暂停';last=0;}
+  function setPaused(value){paused=Boolean(value);runtime.setUserPaused(paused);WallpaperI18n.set(document.querySelector('#pause'), paused?'继续':'暂停');last=0;}
   function shiftTime(){phaseOffset=(phaseOffset+.25)%1;draw();}
   document.querySelector('#pause').addEventListener('click',()=>setPaused(!paused));
   document.querySelector('#daylight').addEventListener('click',shiftTime);

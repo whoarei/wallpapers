@@ -1,5 +1,6 @@
 (() => {
   'use strict';
+  const { t, set, text, errorText } = WallpaperI18n;
   const P = window.MatrixPoetry;
   const G = window.MatrixGlyphs, scripts = G.scripts;
   function create(runtime, wake, redraw = () => {}, options = {}) {
@@ -49,7 +50,7 @@
       settings.removed.forEach(id => merged.delete(id));
       return [...merged.values()];
     }
-    function notify(message) { $('culture-status').textContent = message; }
+    function notify(message) { set($('culture-status'), message); }
     function save() {
       options.onChange?.(JSON.parse(JSON.stringify(settings)));
       if (options.storage === false || options.readOnly) return;
@@ -64,7 +65,8 @@
       }
     }
     function mutate(message, reset = true) {
-      if (message) notify(message + (options.editorOnly ? '（保存更改后生效）' : ''));
+      if (message) notify(() => (typeof message === 'function' ? message() : t(message)) +
+        (options.editorOnly ? t('（保存更改后生效）') : ''));
       save(); if (reset) resetVerse(); renderManager(); wake(); paint(); redraw();
     }
     function wrapVerse(verse) {
@@ -168,13 +170,13 @@
       paint(); wake();
     }
     function showNote(f) {
-      const note = G.describe(f.entry);
+      const entry = f.entry, note = G.describe(entry);
       if (!note) return;
       closeNote(); selectedFloat = f; f.selectedAt = clock;
       f.el.setAttribute('aria-expanded', 'true');
-      $('glyph-note-title').textContent = note.title;
+      set($('glyph-note-title'), () => G.describe(entry, t).title);
       $('glyph-note-title').style.fontFamily = `${f.script.family}, sans-serif`;
-      $('glyph-note-reading').textContent = note.reading;
+      set($('glyph-note-reading'), () => G.describe(entry, t).reading);
       $('glyph-note-reading').hidden = !note.reading;
       $('glyph-note-description').textContent = note.description;
       $('glyph-note').hidden = false; paint(); wake();
@@ -235,7 +237,7 @@
           f.cycle = cycle; f.fontSize = fontSize;
           f.entry = floatDecks.get(f.script.id).next(entries);
           f.el.textContent = f.entry.character;
-          f.el.setAttribute('aria-label', `${f.script.name} ${f.el.textContent}，查看注释`);
+          set(f.el, () => t(f.script.name) + ' ' + f.el.textContent + text('，查看注释', ', view notes'), 'aria-label');
           f.el.style.fontSize = `${fontSize}px`;
           const bounds = f.el.getBoundingClientRect();
           f.halfWidth = bounds.width / 2; f.halfHeight = bounds.height / 2;
@@ -281,30 +283,31 @@
     function editor(poem = null) {
       if (!runtime.capabilities.keyboard || options.readOnly) return;
       editId = poem?.id || null; $('poem-editor').hidden = false;
-      $('editor-heading').textContent = poem ? '编辑诗词' : '添加诗词';
+      set($('editor-heading'), poem ? '编辑诗词' : '添加诗词');
       $('poem-title').value = poem?.title || ''; $('poem-author').value = poem?.author || '';
       $('poem-dynasty').value = poem?.dynasty || ''; $('poem-verses').value = poem?.verses.join('\n') || '';
       $('poem-title').focus(); $('poem-editor').scrollIntoView({ block: 'nearest' });
     }
     function button(label, action, pressed) {
-      const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
+      const b = document.createElement('button'); b.type = 'button'; set(b, label);
       if (pressed !== undefined) b.setAttribute('aria-pressed', String(pressed));
       b.addEventListener('click', action); return b;
     }
     function renderManager() {
-      $('poems-toggle').textContent = '诗词 · ' + (settings.poems ? '开启' : '关闭');
-      $('floating-toggle').textContent = '悬浮文字 · ' + (settings.floating ? '开启' : '关闭');
+      set($('poems-toggle'), '诗词 · ' + (settings.poems ? '开启' : '关闭'));
+      set($('floating-toggle'), '悬浮文字 · ' + (settings.floating ? '开启' : '关闭'));
       $('poems-toggle').setAttribute('aria-pressed', String(settings.poems));
       $('floating-toggle').setAttribute('aria-pressed', String(settings.floating));
-      $('floating-size').textContent = `字号 · ${settings.scale} 倍`;
+      set($('floating-size'), () => text(`字号 · ${settings.scale} 倍`, `Size · ${settings.scale}×`));
       document.querySelectorAll('[data-script]').forEach(el => { el.checked = settings.scripts.includes(el.dataset.script); });
       const poems = library(), list = $('poem-list'); list.replaceChildren();
-      $('poem-count').textContent = `${poems.filter(p => p.enabled && !settings.excludedPoemCollections.includes(MatrixLibrary.collection(p))).length} / ${poems.length} 首启用`;
+      const count = `${poems.filter(p => p.enabled && !settings.excludedPoemCollections.includes(MatrixLibrary.collection(p))).length} / ${poems.length}`;
+      set($('poem-count'), () => count + text(' 首启用', ' enabled'));
       for (const poem of poemViewer.page(poems)) {
         const row = document.createElement('div'); row.className = 'poem-row'; row.dataset.poemId = poem.id;
         const summary = document.createElement('div'), title = document.createElement('b'), detail = document.createElement('p');
         title.textContent = poem.title;
-        detail.textContent = `${poem.dynasty} ${poem.author} · ${poem.verses.length} 条 · ${MatrixLibrary.collection(poem)} · ${original.has(poem.id) ? '内置' : '个人'}`;
+        set(detail, () => `${MatrixLibrary.label(poem.dynasty)} ${poem.author} · ${poem.verses.length}${text(' 条', ' lines')} · ${MatrixLibrary.label(MatrixLibrary.collection(poem))} · ${t(original.has(poem.id) ? '内置' : '个人')}`);
         summary.title = poem.source || '';
         summary.append(title, detail);
         if (options.readOnly) { row.append(summary); list.append(row); continue; }
@@ -315,7 +318,8 @@
           settings.overrides = settings.overrides.filter(p => p.id !== poem.id);
           if (original.has(poem.id) && !settings.removed.includes(poem.id)) settings.removed.push(poem.id);
           if (editId === poem.id) $('poem-editor').hidden = true;
-          mutate(`已删除《${poem.title}》。${original.has(poem.id) ? '可通过恢复内置诗词找回。' : ''}`);
+          mutate(() => text(`已删除《${poem.title}》。`, `Deleted “${poem.title}”.`) +
+            (original.has(poem.id) ? t('可通过恢复内置诗词找回。') : ''));
         }));
         row.append(summary, actions); list.append(row);
       }
@@ -354,8 +358,8 @@
           author: $('poem-author').value, dynasty: $('poem-dynasty').value,
           verses: $('poem-verses').value.split(/\r?\n/).filter(v => v.trim()), enabled: old?.enabled ?? true });
         if (!editId && library().some(p => p.id === poem.id)) throw new Error('相同篇名和作者的诗词已存在，请直接编辑或使用 JSON 导入更新。');
-        upsert([poem]); poemViewer.reveal(poem); $('poem-editor').hidden = true; editId = null; mutate(`已保存《${poem.title}》。`);
-      } catch (error) { notify(error.message); }
+        upsert([poem]); poemViewer.reveal(poem); $('poem-editor').hidden = true; editId = null; mutate(() => text(`已保存《${poem.title}》。`, `Saved “${poem.title}”.`));
+      } catch (error) { notify(() => errorText(error)); }
     });
     $('restore-poems').addEventListener('click', () => { $('restore-confirm').hidden = false; });
     $('cancel-restore').addEventListener('click', () => { $('restore-confirm').hidden = true; });
@@ -391,21 +395,21 @@
         for (const file of files) {
           let entries;
           try { entries = P.collection(JSON.parse((await file.text()).replace(/^\uFEFF/, ''))); }
-          catch (error) { throw new Error(`${file.name}：${error.message}`); }
+          catch (error) { throw Object.assign(new Error(`${file.name}：${error.message}`), { english: () => `${file.name}: ${errorText(error)}` }); }
           for (const poem of entries) {
-            if (ids.has(poem.id)) throw new Error(`${file.name}：本批文件包含重复 id：${poem.id}`);
+            if (ids.has(poem.id)) throw Object.assign(new Error(`${file.name}：本批文件包含重复 id：${poem.id}`), { english: () => `${file.name}: duplicate ID ${poem.id}` });
             ids.add(poem.id); poems.push(poem);
           }
         }
-        upsert(poems); if (poems.length === 1) poemViewer.reveal(poems[0]); mutate(`已导入 ${poems.length} 首诗词，重复 id 已更新。`);
-      } catch (error) { notify('导入失败，诗词库未更改。' + error.message); }
+        upsert(poems); if (poems.length === 1) poemViewer.reveal(poems[0]); mutate(() => text(`已导入 ${poems.length} 首诗词，重复 id 已更新。`, `Poems imported: ${poems.length}. Matching IDs updated.`));
+      } catch (error) { notify(() => t('导入失败，诗词库未更改。') + errorText(error)); }
     });
     $('export-wallpaper').addEventListener('click', async () => {
       if (!runtime.capabilities.keyboard) return;
       const b = $('export-wallpaper'), snapshot = JSON.parse(JSON.stringify(settings));
       b.disabled = true; notify('正在打包诗词、文字、设置与离线字体…');
       try {
-        const names = ['index.html', 'matrix.css', 'matrix.js', 'culture.js', 'culture-config.js', 'settings.html', 'settings.template.html', 'settings-page.js', 'settings-page.css', 'settings-base.css', 'glyphs.js', 'glyphs.generated.js', 'glyph-library.js', 'poetry.js', 'poems.generated.js', 'archive.js', 'wallpaper-runtime.js', 'content-loader.js', 'library-tools.js',
+        const names = ['index.html', 'matrix.css', 'matrix.js', 'culture.js', 'culture-config.js', 'settings.html', 'settings.template.html', 'settings-page.js', 'settings-page.css', 'settings-base.css', 'glyphs.js', 'glyphs.generated.js', 'glyph-library.js', 'poetry.js', 'poems.generated.js', 'archive.js', 'wallpaper-runtime.js', 'wallpaper-i18n.js', 'en.js', 'content-loader.js', 'library-tools.js',
           'module.json', 'cover.jpg', 'fonts/Seal.woff', 'fonts/WenKai.woff', 'fonts/Yi.woff', 'fonts/Tibetan.woff',
           'fonts/Seal-OFL.txt', 'fonts/Seal-NOTICE.md', 'fonts/WenKai-OFL.txt', 'fonts/Noto-OFL.txt', 'fonts/NOTICE.md',
           'content/SOURCES.md', 'content/import-report.json', 'content/common-hanzi.txt', 'content/licenses/chinese-poetry-MIT.txt', 'content/licenses/chinese-xinhua-MIT.txt',
@@ -413,13 +417,13 @@
           ...(window.MatrixContent?.files || [])];
         const files = await Promise.all(names.map(async name => {
           const response = await fetch(new URL(name, location.href));
-          if (!response.ok) throw new Error(`无法读取 ${name}`);
+          if (!response.ok) throw Object.assign(new Error(`无法读取 ${name}`), { english: () => `Cannot read ${name}` });
           return { name, data: new Uint8Array(await response.arrayBuffer()) };
         }));
         files.push({ name: 'settings.js', data: 'window.MATRIX_DEFAULTS = ' + json({ ...snapshot, importSeed: 'configured-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8) }) + ';\n' });
         download(MatrixArchive.zip(files), 'matrix-echo-configured.zip');
         notify('已导出已配置壁纸。在壁纸盒子的「设置 → 导入壁纸」中导入此 ZIP 即可。');
-      } catch (error) { notify(`导出失败：${error.message}。请在独立预览或本地网页服务中重试。`); }
+      } catch (error) { notify(() => text(`导出失败：${error.message}。请在独立预览或本地网页服务中重试。`, `Export failed. ${errorText(error)}. Try again in preview or on a local web server.`)); }
       finally { b.disabled = false; }
     });
     document.addEventListener('keydown', event => {
@@ -435,7 +439,7 @@
         fontReady.add(script.id);
         if (script.id === 'kai' && current) rewrapVerse();
         rebuildFloats(); paint(); if (!runtime.paused) redraw();
-      }).catch(() => notify(`${script.name}字体未能加载，请检查壁纸文件是否完整。`));
+      }).catch(() => notify(() => text(`${script.name}字体未能加载，请检查壁纸文件是否完整。`, `Could not load the ${t(script.name)} font. Check the wallpaper files.`)));
     }
     // Import a configured package once, then keep its personal additions under
     // the official stable key so later library updates can load them as well.

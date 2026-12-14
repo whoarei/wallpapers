@@ -6,7 +6,9 @@
     if (optional && value === undefined) return '';
     if (typeof value !== 'string' || (!optional && !value.trim()) ||
         Array.from(value).length > max || /[\u0000-\u001f\u007f-\u009f]/u.test(value)) {
-      throw new Error(`${field}须为${optional ? '不超过' : '非空且不超过'} ${max} 字的单行文字。`);
+      throw Object.assign(new Error(`${field}须为${optional ? '不超过' : '非空且不超过'} ${max} 字的单行文字。`), {
+        english: t => `${t(field).replace(/^第 (\d+) 条诗句$/, 'Line $1')} must be a single ${optional ? '' : 'nonempty '}line of at most ${max} characters.`
+      });
     }
     return value.trim();
   }
@@ -43,7 +45,7 @@
     const ids = new Set();
     return values.map(value => {
       const poem = normalize(value);
-      if (ids.has(poem.id)) throw new Error(`重复的诗词 id：${poem.id}`);
+      if (ids.has(poem.id)) throw Object.assign(new Error(`重复的诗词 id：${poem.id}`), { english: () => `Duplicate poem ID: ${poem.id}` });
       ids.add(poem.id); return poem;
     });
   }

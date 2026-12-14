@@ -625,7 +625,7 @@
 
     function toggleWeather() {
       rain = !rain;
-      weatherButton.textContent = rain ? '晴天' : '雨天';
+      WallpaperI18n.set(weatherButton, rain ? '晴天' : '雨天');
       paintClouds();
       landscape();
       paintWalnutFloor();
@@ -635,7 +635,7 @@
     function togglePause() {
       paused = !paused;
       runtime.setUserPaused(paused);
-      pauseButton.textContent = paused ? '继续' : '暂停';
+      WallpaperI18n.set(pauseButton, paused ? '继续' : '暂停');
     }
 
     weatherButton.addEventListener('click', toggleWeather);

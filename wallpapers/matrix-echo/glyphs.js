@@ -16,8 +16,8 @@
     const cp = character.codePointAt(0);
     const valid = ['seal', 'kai'].includes(script.id) ? han.some(([a, b]) => a <= cp && cp <= b) :
       script.id === 'yi' ? cp >= 0xa000 && cp <= 0xa48c && cp !== 0xa015 : cp >= 0xf40 && cp <= 0xf6c;
-    if (!valid) throw new Error(`「${character}」不属于所选${script.name}的完整字符。`);
-    if (!coverage?.[script.id]?.some(([a, b]) => a <= cp && cp <= b)) throw new Error(`当前${script.name}字体不包含「${character}」，请选择已有字形或更换文字类型。`);
+    if (!valid) throw Object.assign(new Error(`「${character}」不属于所选${script.name}的完整字符。`), { english: t => `“${character}” is not a complete ${t(script.name)} character.` });
+    if (!coverage?.[script.id]?.some(([a, b]) => a <= cp && cp <= b)) throw Object.assign(new Error(`当前${script.name}字体不包含「${character}」，请选择已有字形或更换文字类型。`), { english: t => `The ${t(script.name)} font does not include “${character}”. Choose another character or script.` });
     const id = value.id === undefined ? identity(script.id, character) : value.id;
     if (typeof id !== 'string' || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(id)) throw new Error('id 须为 1–64 位小写字母、数字或连字符。');
     const reading = value.reading === undefined ? '' : value.reading;
@@ -52,11 +52,11 @@
     }
     return [...entries.values()];
   }
-  function describe(entry) {
+  function describe(entry, t = value => value) {
     const script = scripts.find(s => s.id === entry.script);
-    const label = ['seal', 'kai'].includes(entry.script) ? `${entry.script === 'seal' ? '对应汉字' : '汉字'}「${entry.character}」` :
-      entry.script === 'yi' ? '音节名' : '字母名';
-    return { title: `${script.name} · ${entry.character}`,
+    const label = ['seal', 'kai'].includes(entry.script) ? `${t(entry.script === 'seal' ? '对应汉字' : '汉字')}「${entry.character}」` :
+      t(entry.script === 'yi' ? '音节名' : '字母名');
+    return { title: `${t(script.name)} · ${entry.character}`,
       reading: entry.reading ? label + ' · ' + entry.reading : ['seal', 'kai'].includes(entry.script) ? label : '', description: entry.description };
   }
   const api = Object.freeze({ scripts, limits, normalize, collection, identity, describe, merge });

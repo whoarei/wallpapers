@@ -5,7 +5,13 @@
   "name": "云端浮岛",
   "subtitle": "A LITTLE CLOSER TO THE SKY",
   "description": "浮岛之间，瀑布落入云海。一艘慢悠悠的飞艇经过，风车与草木随着高空的风轻轻摆动。",
-  "version": "1.0.1",
+  "locales": {
+    "en": {
+      "name": "Sky Islands",
+      "description": "Waterfalls tumble from floating islands into a sea of clouds. An airship drifts past as windmills turn in the breeze."
+    }
+  },
+  "version": "1.0.2",
   "minAppVersion": "0.2.0",
   "entry": "index.html",
   "cover": "cover.jpg",

@@ -1,5 +1,6 @@
 (() => {
   'use strict';
+  const { t, set, text, errorText } = WallpaperI18n;
   const G = window.MatrixGlyphs;
   function create({ runtime, settings, onChange, notify, download, editable = true }) {
     const $ = id => document.getElementById(id);
@@ -47,19 +48,20 @@
     function editor(entry = null) {
       if (!runtime.capabilities.keyboard || !editable) return;
       editId = entry?.id || null; $('glyph-editor').hidden = false;
-      $('glyph-editor-title').textContent = entry ? '编辑悬浮文字' : '添加悬浮文字';
+      set($('glyph-editor-title'), entry ? '编辑悬浮文字' : '添加悬浮文字');
       $('glyph-script').value = entry?.script || 'kai'; $('glyph-character').value = entry?.character || '';
       $('glyph-reading').value = entry?.reading || ''; $('glyph-description').value = entry?.description || '';
       $('glyph-character').focus(); $('glyph-editor').scrollIntoView({ block: 'nearest' });
     }
     function button(label, action, pressed) {
-      const el = document.createElement('button'); el.type = 'button'; el.textContent = label;
+      const el = document.createElement('button'); el.type = 'button'; set(el, label);
       if (pressed !== undefined) el.setAttribute('aria-pressed', String(pressed));
       el.addEventListener('click', action); return el;
     }
     function render() {
       const entries = list(), container = $('glyph-list'); container.replaceChildren();
-      $('glyph-count').textContent = `${entries.filter(e => e.enabled && !settings.excludedGlyphCollections.includes(MatrixLibrary.collection(e))).length} / ${entries.length} 条启用`;
+      const count = `${entries.filter(e => e.enabled && !settings.excludedGlyphCollections.includes(MatrixLibrary.collection(e))).length} / ${entries.length}`;
+      set($('glyph-count'), () => count + text(' 条启用', ' enabled'));
       const visible = viewer.page(entries);
       for (const entry of visible) {
         const builtinRecord = original.has(entry.id) && !settings.preservedGlyphIds.includes(entry.id);
@@ -68,8 +70,10 @@
         const summary = document.createElement('div'), title = document.createElement('b'), preview = document.createElement('span'), detail = document.createElement('p'), description = document.createElement('p');
         summary.className = 'glyph-summary'; preview.className = 'glyph-preview'; preview.lang = script.lang;
         preview.style.fontFamily = script.family; preview.textContent = entry.character;
-        title.append(preview, document.createTextNode(script.name + ' · ' + (builtinRecord ? '内置' : '个人')));
-        detail.textContent = (entry.reading || '未填写读音或字母名') + ' · ' + MatrixLibrary.collection(entry); description.textContent = entry.description;
+        const caption = document.createTextNode('');
+        set(caption, () => t(script.name) + ' · ' + t(builtinRecord ? '内置' : '个人'));
+        title.append(preview, caption);
+        set(detail, () => (entry.reading || t('未填写读音或字母名')) + ' · ' + MatrixLibrary.label(MatrixLibrary.collection(entry))); description.textContent = entry.description;
         summary.title = entry.source || '';
         summary.append(title, detail, description);
         if (!editable) { row.append(summary); container.append(row); continue; }
@@ -85,7 +89,8 @@
             if (id && !settings.glyphRemoved.includes(id)) settings.glyphRemoved.push(id);
           }
           if (editId === entry.id) $('glyph-editor').hidden = true;
-          refresh(`已删除${script.name}「${entry.character}」。${builtinRecord ? '可通过恢复内置文字找回。' : ''}`);
+          refresh(() => text(`已删除${script.name}「${entry.character}」。`, `Deleted ${t(script.name)} “${entry.character}”.`) +
+            (builtinRecord ? t('可通过恢复内置文字找回。') : ''));
         }));
         row.append(summary, actions); container.append(row);
       }
@@ -101,8 +106,8 @@
           character: $('glyph-character').value.trim(), reading: $('glyph-reading').value, description: $('glyph-description').value,
           enabled: old?.enabled ?? true });
         if (!editId && list().some(e => e.id === entry.id || e.script === entry.script && e.character === entry.character)) throw new Error('该类型中已有此字符，请直接编辑或通过 JSON 导入更新。');
-        upsert([entry]); viewer.reveal(entry); editId = null; $('glyph-editor').hidden = true; refresh(`已保存悬浮文字「${entry.character}」。`);
-      } catch (error) { notify(error.message); }
+        upsert([entry]); viewer.reveal(entry); editId = null; $('glyph-editor').hidden = true; refresh(() => text(`已保存悬浮文字「${entry.character}」。`, `Saved “${entry.character}”.`));
+      } catch (error) { notify(() => errorText(error)); }
     });
     $('import-glyphs').addEventListener('click', () => { if (runtime.capabilities.keyboard && editable) $('glyph-file').click(); });
     $('glyph-file').addEventListener('change', async event => {
@@ -113,10 +118,10 @@
         const entries = [];
         for (const file of files) {
           try { entries.push(...G.collection(JSON.parse((await file.text()).replace(/^\uFEFF/, '')))); }
-          catch (error) { throw new Error(`${file.name}：${error.message}`); }
+          catch (error) { throw Object.assign(new Error(`${file.name}：${error.message}`), { english: () => `${file.name}: ${errorText(error)}` }); }
         }
-        G.collection(entries); upsert(entries); if (entries.length === 1) viewer.reveal(entries[0]); refresh(`已导入 ${entries.length} 条悬浮文字，重复 id 已更新。`);
-      } catch (error) { notify('导入失败，悬浮文字库未更改。' + error.message); }
+        G.collection(entries); upsert(entries); if (entries.length === 1) viewer.reveal(entries[0]); refresh(() => text(`已导入 ${entries.length} 条悬浮文字，重复 id 已更新。`, `Characters imported: ${entries.length}. Matching IDs updated.`));
+      } catch (error) { notify(() => t('导入失败，悬浮文字库未更改。') + errorText(error)); }
     });
     $('export-glyphs').addEventListener('click', () => {
       if (runtime.capabilities.keyboard) download(new Blob([JSON.stringify(list(), null, 2) + '\n'], { type: 'application/json' }), 'matrix-glyphs.json');

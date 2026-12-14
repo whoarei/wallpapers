@@ -22,7 +22,7 @@ function unzip(buffer) {
   return files;
 }
 async function context(browser, root = source, options = {}, relayed = false) {
-  const c = await browser.newContext({ viewport: { width: 1440, height: 900 }, offline: true, acceptDownloads: true, ...options });
+  const c = await browser.newContext({ locale: 'zh-CN', viewport: { width: 1440, height: 900 }, offline: true, acceptDownloads: true, ...options });
   const errors = [], external = [];
   await c.route('**/*', route => {
     const u = new URL(route.request().url());
